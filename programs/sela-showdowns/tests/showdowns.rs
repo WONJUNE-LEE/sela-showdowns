@@ -317,7 +317,7 @@ fn lock_and_settle_refuse_other_vaults() {
 
     env.warp(LOCK);
     let mut ix = env.post_ix(false, ID, &keeper.pubkey(), USD, USD);
-    ix.accounts[3].pubkey = other_vault; // quote_vault_a
+    ix.accounts[4].pubkey = other_vault; // quote_vault_a
     assert_err(env.send(ix, &[&keeper]), ShowdownError::WrongPoolAccount);
     env.lock(ID, USD, USD).unwrap();
 
