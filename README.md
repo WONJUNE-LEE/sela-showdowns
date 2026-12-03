@@ -1,76 +1,126 @@
 # Sela Showdowns
 
-Solana (Anchor) program for user-vs-user USDC pools on "token A vs token B:
-which rises more between lock and end".
+User-vs-user USDC pools on "token A vs token B: which rises more in 24 hours", on Solana, with CoinGecko data.
 
-Showdown and vault accounts are never closed: their small rent is the keeper's cost, and no admin can move any vault balance. The keeper lists all program accounts each tick (fine at this scale).
+In Sela (a consumer trading app on Solana, pre-launch, closed source) a user opens the Showdowns tab, picks a side of a pair, and stakes $1 to $10 USDC. When the 24 hours end, the result is settled on-chain and the winners are paid out automatically. If the showdown is void, every stake is refunded.
 
-## Build
+This repo holds the new feature's own parts: the on-chain program, the TypeScript client (SDK), the keeper service, and a demo a judge can run. The Sela app itself is private and is shown in the demo video.
 
-Exactly one of the features `localnet` (test keeper) or `mainnet` must be on.
+## How it works
 
-```sh
-anchor build -- --features localnet
-anchor build -- --features mainnet
-```
+1. **Create.** The keeper creates a showdown for two tokens, each with its PumpSwap pool (quoted in WSOL). It sets a lock time and an end time (`create_showdown`).
+2. **Enter.** Before the lock time, a user stakes 1 to 10 USDC on side A or B. One entry per user per showdown, one side. Stakes go to a USDC vault owned by the showdown account (`enter`). A showdown holds at most 500 USDC in total.
+3. **Lock.** After the lock time the keeper posts the two CoinGecko USD prices. The program also reads both PumpSwap pools on-chain and stores their reserves (`lock`). If one side has no entries, the showdown is void (one-sided).
+4. **Settle.** After the end time the keeper posts the end prices, and the program reads the pools again (`settle`). The winner by CoinGecko is the token with the larger price ratio (end ÷ start). The winner by the pools is the token with the larger pool price ratio. If the two winners differ, the showdown is void. If both tokens moved by exactly the same ratio on CoinGecko, it is void (tie). Otherwise the showdown is settled for that side.
+5. **Payout.** Anyone can send `payout` for an entry. A void showdown refunds the stake. On a settled showdown, a winner gets `stake + floor(stake × losing total ÷ winning total)`, and a loser gets nothing. There are no fees and no admin withdrawal. The entry account is closed and its rent goes back to whoever paid it. The keeper pays out every entry.
 
-## Test
+Timeouts (the program derives them from the clock, no transaction needed): an Open showdown more than 1 hour past its lock time, or a Live showdown more than 24 hours past its end time, counts as void. Anyone can then send the refund payouts.
 
-Offline LiteSVM tests against the `localnet` build:
+Price posts must be at most 300 seconds old against the chain clock and must be non-zero.
 
-```sh
-anchor test -- --features localnet
-# or, after `anchor build -- --features localnet`:
-cargo test --features localnet
-```
+### Trust model
 
-Refresh the mainnet pool fixtures (public RPC):
+- The keeper key (`HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`) is the only key that can create showdowns and post prices. It cannot pick a winner the chain disagrees with: the program settles for a side only when the CoinGecko prices and the on-chain PumpSwap pool reserves agree on it. Otherwise the showdown is void and everyone is refunded.
+- The keeper can still choose which pairs to create and when to post prices, within the lock and settle windows.
+- The program is upgradeable. The Sela team keeps the upgrade authority (`BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`, see `deploy/mainnet/README.md`). An upgrade could change these rules.
+- Showdown and vault accounts are never closed, so no admin can move a vault balance. Their small rent is the keeper's cost.
 
-```sh
-python3 scripts/fetch-fixtures.py
-```
+## How CoinGecko API is used
 
-## TypeScript client, keeper and demo
+The keeper calls the CoinGecko on-chain API (GeckoTerminal data) from `keeper/coingecko.ts`. Pair selection is in `keeper/pick.ts`, and its limits are in `keeper/constants.ts`.
 
-Node 24 and pnpm. `pnpm install` once.
+| Endpoint | Used for |
+| --- | --- |
+| `GET /onchain/pools/megafilter` | Candidate pools: Solana, PumpSwap, WSOL quote, reserve at least $100,000, 24 h volume at least $50,000, pool at least 7 days old, sorted by 24 h volume (3 pages of 20 per pick). |
+| `GET /onchain/networks/solana/tokens/{mint}/pools` | Checks that the candidate pool is the token's largest pool by reserve. |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | Rejects tokens with a mint or freeze authority. Rejects tokens whose top-10 holders own more than 40% (checked only when CoinGecko serves holders). |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | 168 hourly candles (7 days) to compute realised volatility (standard deviation of hourly log returns). At least 160 candles are needed. |
+| `GET /onchain/simple/networks/solana/token_price/{mints}` | The USD prices the keeper posts on-chain at lock and at settle. |
 
-- `sdk/`: client for the program (PDAs, the five instruction builders, account decoders,
-  `effectiveStatus`, and a `getProgramAccounts` reader). The IDL copy is
-  `sdk/idl/sela_showdowns.json`.
-  `sdk/idl/` comes from the `localnet` build; regenerate it from the `mainnet` build at deploy.
-- `keeper/`: the service we run (`pnpm keeper <command>`; env names in `.env.example`).
-  `pick` chooses pairs from CoinGecko on-chain data and prints the reason for each pick;
-  `create`, `lock <id>`, `settle <id>`, `payout <id>`, and `run` (the loop). `--dry-run`
-  simulates and never sends. Pair rules live in `keeper/constants.ts`.
-  Tests: `pnpm test`.
-- `demo/`: a live replay with no wallet and no funds.
+Pair rules: two tokens are paired when the larger volatility is at most 1.3 times the smaller. This keeps the two sides of a showdown comparable. Each pick prints the reason for every accepted token (`pnpm keeper pick`).
 
-### Live replay demo
+Settlement prices are the `token_price` values. That endpoint gives no price timestamp, so the keeper uses the time the response arrived. The program checks that time against the chain clock (at most 300 seconds apart).
 
-The demo runs the program inside LiteSVM, takes two real PumpSwap pools from mainnet, and uses
-real CoinGecko prices at lock and at settle. It needs a CoinGecko API key (demo or pro). The
-`localnet` build of the program is committed at `demo/program/sela_showdowns.so`
-(sha256 `f52e5a037881778d5db6aadb47d08a0a7105cbfeb8922e9705dbc13a2b2a4730`); to use your own build instead, run
-`anchor build -- --features localnet` and pass `--program target/deploy/sela_showdowns.so`.
+In the Sela app, the live percentage and the race chart of a showdown use CoinGecko-backed market data. That code is private. The screenshots below are from the app's preview with fixture data.
+
+## How Solana is used
+
+- **Anchor program** (`programs/sela-showdowns`, Anchor 1.2.2). Accounts: `Showdown` (tokens, pools, vaults, times, totals, start and end prices and reserves, status, void reason) and `Entry` (user, side, amount, who paid the rent). Five instructions: `create_showdown`, `enter`, `lock`, `settle`, `payout`. Events are emitted at each step.
+- **USDC vault.** Each showdown owns an associated token account for USDC (the mainnet USDC mint, classic SPL Token). Only the program can move funds out of it, through `payout`.
+- **PumpSwap pool reads** (`src/pump.rs`). The program reads the pool account and the two token vaults and uses effective reserves, as the pump-fun docs describe (`pump-fun/pump-public-docs`, `docs/PUMP_SWAP_README.md`, "Quoting: effective quote reserves", and `docs/VIRTUAL_QUOTE_RESERVES_FEE_ADJUSTMENT.md`): `effective_quote_reserves = quote vault amount + virtual_quote_reserves`. The base side is the raw base vault amount. Pool growth is compared with exact 256-bit integer cross-multiplication, no floats.
+- **Sponsored transactions in the Sela app.** The user signs. Sela pays the network fee and the rent of the `Entry` account (`enter` has a separate `payer` signer). The rent is returned to that payer when the entry is paid out and closed.
+
+## Mainnet
+
+- Program id: `7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL`
+- Keeper: `HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`
+- Upgrade authority: `BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`
+- Build: `anchor build -- --features mainnet` (Anchor 1.2.2, Solana CLI 4.1.2). `deploy/mainnet/sela_showdowns.so` has sha256 `b7f5bf3334c49dbf0b5bbff64fda27b3fc9122befe52ae36fa7113b2cd963cd7`.
+- Deployed: <Solscan link — added after deploy>
+
+`sdk/idl/sela_showdowns.json` is the localnet IDL. The SDK and the demo use it to decode accounts. `deploy/mainnet/sela_showdowns.idl.json` is the IDL of the mainnet build. The two differ only in the keeper address.
+
+## Run it yourself
+
+Requirements: Node 24 and pnpm. Rust and Anchor are needed only to rebuild the program.
 
 ```sh
 pnpm install
-export COINGECKO_API_KEY=...        # a CoinGecko demo or pro key
-export COINGECKO_PLAN=demo          # or pro
-# optional: SOLANA_RPC_URL (defaults to the public mainnet RPC)
-pnpm demo                            # real data; waits 10 minutes (--minutes N to change)
-pnpm demo --simulated-move 3         # no waiting: real start data, then a SIMULATED +3% on token A only
+export COINGECKO_API_KEY=...   # a CoinGecko API key
+export COINGECKO_PLAN=demo     # "demo" for a free demo key, "pro" for a paid key
 ```
 
-`--simulated-move` is for seeing the winner path quickly: after the real start data is locked,
-the same declared move is applied to token A's CoinGecko price and its pool's effective reserves
-(token B unchanged), labelled "SIMULATED MOVE (not market data)". The default path never uses
-simulated numbers.
+`.env.example` lists every variable the demo and the keeper read. Nothing loads a `.env` file by itself, so export the values in your shell (or `cp .env.example .env`, fill it in, and run `set -a; . ./.env; set +a`; leave unused names out, because an empty `COINGECKO_PLAN` is rejected). `SOLANA_RPC_URL` is optional for the demo (default: the public mainnet RPC). The demo needs no wallet and no funds.
 
-It picks a pair with the keeper's rules, creates a showdown, lets three test wallets enter
-(USDC is minted inside LiteSVM at the real USDC address), locks with the real start data,
-waits, re-reads the real pools and prices, settles, pays out, and prints the winner or the
-void reason, CoinGecko versus pool growth for both tokens, and each wallet's payout.
-A void result ("CoinGecko and the pools disagree") is a normal outcome of the program's rules.
+```sh
+pnpm demo                      # real data, waits 10 minutes (--minutes N to change)
+pnpm demo --simulated-move 3   # no waiting; labelled simulated move
+```
 
-Data by CoinGecko API.
+The demo runs the program inside LiteSVM (the committed localnet build `demo/program/sela_showdowns.so`, sha256 `f52e5a037881778d5db6aadb47d08a0a7105cbfeb8922e9705dbc13a2b2a4730`). It takes two real PumpSwap pools from mainnet and real CoinGecko prices. It picks a pair with the keeper's rules, creates a showdown, lets three test wallets enter, locks, waits, settles, pays out, and prints the winner or the void reason, CoinGecko versus pool growth for both tokens, and each wallet's payout. A void result ("CoinGecko and the pools disagree") is a normal outcome of the rules.
+
+With `--simulated-move 3`, the real start data is locked, then a +3% move is applied to token A only, on its CoinGecko price and its pool's reserves. The output says "SIMULATED MOVE (not market data)". The default path never uses simulated numbers.
+
+The pair picker calls the megafilter endpoint with a demo-plan key. Whether the free demo plan serves it is not tested in this repo. If it returns an HTTP error, use a paid plan key (`COINGECKO_PLAN=pro`).
+
+Program tests (offline, LiteSVM, need Rust and a built localnet program):
+
+```sh
+anchor build -- --features localnet
+cargo test --features localnet
+```
+
+TypeScript checks: `pnpm typecheck` and `pnpm test`.
+
+Keeper (needs `SOLANA_RPC_URL`, `COINGECKO_API_KEY`, `KEEPER_KEYPAIR` as a path to a keypair file, and optionally `SHOWDOWNS_PROGRAM_ID`, `KEEPER_TICK_SECONDS`). `--dry-run` simulates and never sends:
+
+```sh
+pnpm keeper pick --pairs 2
+pnpm keeper create --dry-run
+pnpm keeper lock <id> --dry-run
+pnpm keeper settle <id> --dry-run
+pnpm keeper payout <id> --dry-run
+pnpm keeper run --dry-run
+```
+
+Only the mainnet keeper key can act on the mainnet program, so a judge's key cannot send real transactions there. Use `--dry-run`, or build the localnet program.
+
+## Built from Dec 1, 2026
+
+- Everything in this repo: the program, the SDK, the keeper, the demo and the mainnet build. The git history starts on 2026-12-03.
+- In the Sela app: the Showdowns tab, the Showdown page, the pick sheet and the money path that enters a showdown. This code is private and shown in the demo video.
+- Before Dec 1, Sela already had spot trading, perps, outcomes and the other app features. They are not part of this entry.
+
+## Screenshots
+
+From Sela's preview build, with fixture data (not live market data).
+
+![The Showdowns tab](docs/screenshots/tab.png)
+![A live showdown page](docs/screenshots/page.png)
+![The pick sheet](docs/screenshots/pick.png)
+
+## Attribution
+
+Data by CoinGecko API: https://www.coingecko.com/en/api
+
+Team X handles: `<to be filled>`

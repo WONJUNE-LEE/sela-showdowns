@@ -12,7 +12,7 @@ usage: tsx keeper/index.ts <command> [flags]
   lock <id> | settle <id> | payout <id>  one action on one showdown
   run [--concurrent N]                   loop: lock, settle, payout, create (default ${DEFAULT_CONCURRENT} showdowns going)
 flags: --dry-run  simulate (sigVerify off) and never send
-env: SOLANA_RPC_URL COINGECKO_API_KEY COINGECKO_PLAN KEEPER_KEYPAIR SHOWDOWNS_PROGRAM_ID`;
+env: SOLANA_RPC_URL COINGECKO_API_KEY COINGECKO_PLAN KEEPER_KEYPAIR SHOWDOWNS_PROGRAM_ID KEEPER_TICK_SECONDS`;
 
 const ts = (v: string | true | undefined, fallback: number): number => {
   if (typeof v !== 'string') return fallback;
