@@ -327,3 +327,28 @@ fn lock_and_settle_refuse_other_vaults() {
     assert_err(env.send(ix, &[&keeper]), ShowdownError::WrongPoolAccount);
     env.settle(ID, USD, USD).unwrap();
 }
+
+/// Anyone can create the next showdown's vault ATA ahead of the keeper (the
+/// showdown address is predictable); creation must still work.
+#[test]
+fn vault_preexisting() {
+    let mut env = Env::new();
+    let s = showdown_pda(ID);
+    env.set(vault(&s), anchor_spl::token::ID, token_account_data(&USDC_MINT, &s, 500));
+    env.create(ID, 0, 2).unwrap();
+
+    let (u1, u2) = (env.new_user(10_000_000), env.new_user(10_000_000));
+    env.enter(ID, &u1, Side::A, 2_000_000).unwrap();
+    env.enter(ID, &u2, Side::B, 3_000_000).unwrap();
+    env.warp(LOCK);
+    env.lock(ID, USD, USD).unwrap();
+    env.warp(END);
+    env.scale_quote(0, 110, 100);
+    env.settle(ID, USD * 11 / 10, USD).unwrap();
+    assert_eq!(env.showdown(ID).status, Status::SettledA);
+    env.payout(ID, &u1).unwrap();
+    env.payout(ID, &u2).unwrap();
+    assert_eq!(env.usdc(&u1.usdc), 8_000_000 + 5_000_000);
+    assert_eq!(env.usdc(&u2.usdc), 7_000_000);
+    assert_eq!(env.usdc(&vault(&s)), 500, "the pre-existing USDC stays as dust");
+}

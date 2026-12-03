@@ -35,9 +35,10 @@ pub struct CreateShowdown<'info> {
     pub pool_b: UncheckedAccount<'info>,
     #[account(address = USDC_MINT)]
     pub usdc_mint: Account<'info, Mint>,
-    /// Holds every stake of this showdown.
+    /// Holds every stake of this showdown. `init_if_needed` because anyone can
+    /// create this associated token account before the keeper does.
     #[account(
-        init,
+        init_if_needed,
         payer = keeper,
         associated_token::mint = usdc_mint,
         associated_token::authority = showdown,
