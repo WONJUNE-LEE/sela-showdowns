@@ -49,9 +49,17 @@ pub struct CreateShowdown<'info> {
     pub system_program: Program<'info, System>,
 }
 
-pub fn handle_create_showdown(ctx: Context<CreateShowdown>, id: u64, lock_ts: i64, end_ts: i64) -> Result<()> {
+pub fn handle_create_showdown(
+    ctx: Context<CreateShowdown>,
+    id: u64,
+    lock_ts: i64,
+    end_ts: i64,
+) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
-    require!(now < lock_ts && lock_ts < end_ts, ShowdownError::InvalidSchedule);
+    require!(
+        now < lock_ts && lock_ts < end_ts,
+        ShowdownError::InvalidSchedule
+    );
 
     let token_a = ctx.accounts.token_a.key();
     let token_b = ctx.accounts.token_b.key();

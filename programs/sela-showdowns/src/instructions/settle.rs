@@ -31,7 +31,12 @@ fn compare_pool_growth(
     )
 }
 
-pub fn handle_settle(ctx: Context<PostPrices>, price_a: u64, price_b: u64, price_ts: i64) -> Result<()> {
+pub fn handle_settle(
+    ctx: Context<PostPrices>,
+    price_a: u64,
+    price_b: u64,
+    price_ts: i64,
+) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let (pool_a, pool_b) = ctx.accounts.pool_reserves()?;
     let showdown = &mut ctx.accounts.showdown;
@@ -56,7 +61,8 @@ pub fn handle_settle(ctx: Context<PostPrices>, price_a: u64, price_b: u64, price
         price_b.into(),
         showdown.start_price_b.into(),
     );
-    let by_pools = compare_pool_growth(showdown.start_pool_a, pool_a, showdown.start_pool_b, pool_b);
+    let by_pools =
+        compare_pool_growth(showdown.start_pool_a, pool_a, showdown.start_pool_b, pool_b);
 
     (showdown.status, showdown.void_reason) = match by_coingecko {
         Ordering::Equal => (Status::Void, Some(VoidReason::Tie)),

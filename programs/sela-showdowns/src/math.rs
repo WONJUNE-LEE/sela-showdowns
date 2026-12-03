@@ -51,6 +51,9 @@ mod tests {
         assert_eq!(compare_ratios(2, 3, 4, 6), Ordering::Equal);
         assert_eq!(compare_ratios(2, 3, 3, 5), Ordering::Greater);
         let big = u128::MAX;
-        assert_eq!(compare_ratios(big, big - 1, big - 1, big - 2), Ordering::Less);
+        assert_eq!(
+            compare_ratios(big, big - 1, big - 1, big - 2),
+            Ordering::Less
+        );
     }
 }

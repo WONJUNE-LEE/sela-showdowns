@@ -48,11 +48,19 @@ impl PostPrices<'_> {
 /// CoinGecko prices must be positive and stamped within `PRICE_MAX_AGE` of now.
 pub fn check_prices(now: i64, price_a: u64, price_b: u64, price_ts: i64) -> Result<()> {
     require!(price_a > 0 && price_b > 0, ShowdownError::ZeroPrice);
-    require!(now.abs_diff(price_ts) <= PRICE_MAX_AGE, ShowdownError::StalePrice);
+    require!(
+        now.abs_diff(price_ts) <= PRICE_MAX_AGE,
+        ShowdownError::StalePrice
+    );
     Ok(())
 }
 
-pub fn handle_lock(ctx: Context<PostPrices>, price_a: u64, price_b: u64, price_ts: i64) -> Result<()> {
+pub fn handle_lock(
+    ctx: Context<PostPrices>,
+    price_a: u64,
+    price_b: u64,
+    price_ts: i64,
+) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let reserves = ctx.accounts.pool_reserves();
     let showdown = &mut ctx.accounts.showdown;

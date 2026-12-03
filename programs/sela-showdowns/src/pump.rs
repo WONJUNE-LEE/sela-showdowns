@@ -38,7 +38,11 @@ pub struct PumpPool {
 
 impl PumpPool {
     pub fn read(pool: &AccountInfo) -> Result<Self> {
-        require_keys_eq!(*pool.owner, PUMPSWAP_PROGRAM_ID, ShowdownError::NotPumpSwapPool);
+        require_keys_eq!(
+            *pool.owner,
+            PUMPSWAP_PROGRAM_ID,
+            ShowdownError::NotPumpSwapPool
+        );
         let data = pool.try_borrow_data()?;
         require!(
             data.len() >= POOL_MIN_LEN && data[..8] == POOL_DISCRIMINATOR,
@@ -72,7 +76,10 @@ impl PumpPool {
 /// "boosted" pools, so the sum equals real liquidity plus boost. The base side
 /// is the raw base vault amount. PumpSwap guarantees the sum fits in a u64 and
 /// is never negative; anything else returns `None`.
-pub fn effective_quote_reserves(quote_vault_amount: u64, virtual_quote_reserves: i128) -> Option<u64> {
+pub fn effective_quote_reserves(
+    quote_vault_amount: u64,
+    virtual_quote_reserves: i128,
+) -> Option<u64> {
     let sum = i128::from(quote_vault_amount).checked_add(virtual_quote_reserves)?;
     u64::try_from(sum).ok()
 }
@@ -87,7 +94,11 @@ fn token_amount(account: &AccountInfo) -> Result<u64> {
 
 /// Reads a pool's current trading reserves. The caller must have checked that
 /// the vaults are the pool's own.
-pub fn read_reserves(pool: &AccountInfo, base_vault: &AccountInfo, quote_vault: &AccountInfo) -> Result<PoolReserves> {
+pub fn read_reserves(
+    pool: &AccountInfo,
+    base_vault: &AccountInfo,
+    quote_vault: &AccountInfo,
+) -> Result<PoolReserves> {
     let pool = PumpPool::read(pool)?;
     let base = token_amount(base_vault)?;
     let quote = effective_quote_reserves(token_amount(quote_vault)?, pool.virtual_quote_reserves)

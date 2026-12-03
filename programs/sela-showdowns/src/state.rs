@@ -33,7 +33,9 @@ pub enum VoidReason {
 /// A PumpSwap pool's reserves as the AMM trades at them, in raw atoms:
 /// `base` = base vault amount, `quote` = effective quote reserves in lamports
 /// (see `pump::effective_quote_reserves`). Price = quote / base.
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace)]
+#[derive(
+    AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, Default, InitSpace,
+)]
 pub struct PoolReserves {
     pub base: u64,
     pub quote: u64,

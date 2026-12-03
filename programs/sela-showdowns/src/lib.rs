@@ -28,7 +28,12 @@ pub mod sela_showdowns {
     use super::*;
 
     /// Keeper only. Opens a showdown between the base tokens of two PumpSwap/WSOL pools.
-    pub fn create_showdown(ctx: Context<CreateShowdown>, id: u64, lock_ts: i64, end_ts: i64) -> Result<()> {
+    pub fn create_showdown(
+        ctx: Context<CreateShowdown>,
+        id: u64,
+        lock_ts: i64,
+        end_ts: i64,
+    ) -> Result<()> {
         instructions::create_showdown::handle_create_showdown(ctx, id, lock_ts, end_ts)
     }
 
@@ -43,7 +48,12 @@ pub mod sela_showdowns {
     }
 
     /// Keeper only. Records the end prices and picks the winner, or voids.
-    pub fn settle(ctx: Context<PostPrices>, price_a: u64, price_b: u64, price_ts: i64) -> Result<()> {
+    pub fn settle(
+        ctx: Context<PostPrices>,
+        price_a: u64,
+        price_b: u64,
+        price_ts: i64,
+    ) -> Result<()> {
         instructions::settle::handle_settle(ctx, price_a, price_b, price_ts)
     }
 

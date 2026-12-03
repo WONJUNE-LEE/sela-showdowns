@@ -47,8 +47,14 @@ pub fn handle_enter(ctx: Context<Enter>, side: Side, amount: u64) -> Result<()> 
     require!(showdown.status == Status::Open, ShowdownError::WrongStatus);
     require!(now < showdown.lock_ts, ShowdownError::EntriesClosed);
     require!(amount >= MIN_STAKE, ShowdownError::StakeTooSmall);
-    let entry_amount = entry.amount.checked_add(amount).ok_or(ShowdownError::MathOverflow)?;
-    require!(entry_amount <= MAX_USER_STAKE, ShowdownError::UserCapExceeded);
+    let entry_amount = entry
+        .amount
+        .checked_add(amount)
+        .ok_or(ShowdownError::MathOverflow)?;
+    require!(
+        entry_amount <= MAX_USER_STAKE,
+        ShowdownError::UserCapExceeded
+    );
     let total = showdown
         .total_a
         .checked_add(showdown.total_b)
