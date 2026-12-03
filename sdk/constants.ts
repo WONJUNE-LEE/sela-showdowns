@@ -11,13 +11,9 @@ export const SYSTEM_PROGRAM_ID = new PublicKey('11111111111111111111111111111111
 export const SHOWDOWN_SEED = Buffer.from('showdown');
 export const ENTRY_SEED = Buffer.from('entry');
 
-/** Mirrors programs/sela-showdowns/src/constants.rs. Times in seconds, stakes in USDC atoms. */
+/** Mirrors programs/sela-showdowns/src/constants.rs. Times in seconds. */
 export const LOCK_GRACE = 3_600;
 export const SETTLE_GRACE = 86_400;
-export const PRICE_MAX_AGE = 300;
-export const MIN_STAKE = 1_000_000n;
-export const MAX_USER_STAKE = 10_000_000n;
-export const MAX_TOTAL_STAKE = 500_000_000n;
 
 /** CoinGecko USD prices are posted as USD x 1e12. */
 export const PRICE_SCALE = 1_000_000_000_000n;

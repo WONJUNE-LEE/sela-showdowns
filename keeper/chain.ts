@@ -20,7 +20,6 @@ export async function submit(
   keeper: Keypair,
   ixs: TransactionInstruction[],
   dryRun: boolean,
-  extraSigners: Keypair[] = [],
 ): Promise<string> {
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
   const message = new TransactionMessage({ payerKey: keeper.publicKey, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message();
@@ -33,7 +32,7 @@ export async function submit(
     }
     return `dry-run ok (${sim.value.unitsConsumed ?? '?'} CU)`;
   }
-  tx.sign([keeper, ...extraSigners]);
+  tx.sign([keeper]);
   const signature = await connection.sendTransaction(tx, { skipPreflight: false });
   await connection.confirmTransaction({ signature, blockhash, lastValidBlockHeight }, 'confirmed');
   return signature;

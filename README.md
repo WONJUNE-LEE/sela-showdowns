@@ -33,7 +33,7 @@ python3 scripts/fetch-fixtures.py
 Node 24 and pnpm. `pnpm install` once.
 
 - `sdk/`: client for the program (PDAs, the five instruction builders, account decoders,
-  `effectiveStatus`, `winnerPayout`, and a `getProgramAccounts` reader). The IDL copy is
+  `effectiveStatus`, and a `getProgramAccounts` reader). The IDL copy is
   `sdk/idl/sela_showdowns.json`.
 - `keeper/`: the service we run (`pnpm keeper <command>`; env names in `.env.example`).
   `pick` chooses pairs from CoinGecko on-chain data and prints the reason for each pick;

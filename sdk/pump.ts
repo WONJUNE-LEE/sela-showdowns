@@ -1,6 +1,5 @@
 import { PublicKey, type Connection } from '@solana/web3.js';
 import { PUMPSWAP_PROGRAM_ID, WSOL_MINT } from './constants.js';
-import type { PoolReserves } from './types.js';
 
 // Byte offsets in a PumpSwap `Pool` account; same as programs/sela-showdowns/src/pump.rs.
 const POOL_DISCRIMINATOR = Buffer.from([241, 154, 109, 4, 17, 177, 109, 188]);
@@ -56,18 +55,5 @@ export async function readPumpPoolFor(
   return parsed;
 }
 
-/** quote vault amount + virtual_quote_reserves, or null if out of range (the program's rule). */
-export function effectiveQuoteReserves(quoteVaultAmount: bigint, virtualQuoteReserves: bigint): bigint | null {
-  const sum = quoteVaultAmount + virtualQuoteReserves;
-  return sum >= 0n && sum < 1n << 64n ? sum : null;
-}
-
 /** `amount` of an SPL Token / Token-2022 account. */
 export const tokenAmount = (data: Buffer): bigint => data.readBigUInt64LE(TOKEN_AMOUNT);
-
-/** The reserves the program reads at lock and settle, from raw account data. */
-export function poolReserves(pool: PumpPool, baseVaultData: Buffer, quoteVaultData: Buffer): PoolReserves | null {
-  const base = tokenAmount(baseVaultData);
-  const quote = effectiveQuoteReserves(tokenAmount(quoteVaultData), pool.virtualQuoteReserves);
-  return quote === null || base === 0n || quote === 0n ? null : { base, quote };
-}
