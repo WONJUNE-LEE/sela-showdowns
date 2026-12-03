@@ -74,7 +74,7 @@ export function enterIx(p: EnterParams, programId = PROGRAM_ID): TransactionInst
       r(TOKEN_PROGRAM_ID),
       r(SYSTEM_PROGRAM_ID),
     ],
-    data: coder.encode('enter', { side: p.side === 'A' ? { a: {} } : { b: {} }, amount: bn(p.amount) }),
+    data: coder.encode('enter', { side: p.side === 'A' ? { A: {} } : { B: {} }, amount: bn(p.amount) }),
   });
 }
 

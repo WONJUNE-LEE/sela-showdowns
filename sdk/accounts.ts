@@ -13,7 +13,7 @@ export function discriminator(name: 'Showdown' | 'Entry'): Buffer {
   return Buffer.from(acc.discriminator);
 }
 
-// Anchor names the keys of a decoded enum by lowerCamelCase variant: `{ settledA: {} }`.
+// Decoded fields are snake_case as in the IDL and enums are `{ SettledA: {} }`.
 const variant = (e: Record<string, unknown>): string => {
   const k = Object.keys(e)[0]!;
   return k[0]!.toUpperCase() + k.slice(1);
@@ -27,30 +27,30 @@ export function decodeShowdown(data: Buffer | Uint8Array): Showdown {
   const r = coder.decode('Showdown', Buffer.from(data)) as Raw;
   return {
     id: big(r.id),
-    tokenA: r.tokenA as PublicKey,
-    tokenB: r.tokenB as PublicKey,
-    poolA: r.poolA as PublicKey,
-    poolB: r.poolB as PublicKey,
-    baseVaultA: r.baseVaultA as PublicKey,
-    quoteVaultA: r.quoteVaultA as PublicKey,
-    baseVaultB: r.baseVaultB as PublicKey,
-    quoteVaultB: r.quoteVaultB as PublicKey,
-    lockTs: Number(r.lockTs),
-    endTs: Number(r.endTs),
-    totalA: big(r.totalA),
-    totalB: big(r.totalB),
-    startPriceA: big(r.startPriceA),
-    startPriceB: big(r.startPriceB),
-    endPriceA: big(r.endPriceA),
-    endPriceB: big(r.endPriceB),
-    startPriceTs: Number(r.startPriceTs),
-    endPriceTs: Number(r.endPriceTs),
-    startPoolA: reserves(r.startPoolA),
-    startPoolB: reserves(r.startPoolB),
-    endPoolA: reserves(r.endPoolA),
-    endPoolB: reserves(r.endPoolB),
+    tokenA: r.token_a as PublicKey,
+    tokenB: r.token_b as PublicKey,
+    poolA: r.pool_a as PublicKey,
+    poolB: r.pool_b as PublicKey,
+    baseVaultA: r.base_vault_a as PublicKey,
+    quoteVaultA: r.quote_vault_a as PublicKey,
+    baseVaultB: r.base_vault_b as PublicKey,
+    quoteVaultB: r.quote_vault_b as PublicKey,
+    lockTs: Number(r.lock_ts),
+    endTs: Number(r.end_ts),
+    totalA: big(r.total_a),
+    totalB: big(r.total_b),
+    startPriceA: big(r.start_price_a),
+    startPriceB: big(r.start_price_b),
+    endPriceA: big(r.end_price_a),
+    endPriceB: big(r.end_price_b),
+    startPriceTs: Number(r.start_price_ts),
+    endPriceTs: Number(r.end_price_ts),
+    startPoolA: reserves(r.start_pool_a),
+    startPoolB: reserves(r.start_pool_b),
+    endPoolA: reserves(r.end_pool_a),
+    endPoolB: reserves(r.end_pool_b),
     status: variant(r.status) as Status,
-    voidReason: r.voidReason ? (variant(r.voidReason) as VoidReason) : null,
+    voidReason: r.void_reason ? (variant(r.void_reason) as VoidReason) : null,
     bump: r.bump,
   };
 }
@@ -61,7 +61,7 @@ export function decodeEntry(data: Buffer | Uint8Array): Entry {
     user: r.user as PublicKey,
     side: variant(r.side) as Side,
     amount: big(r.amount),
-    rentPayer: r.rentPayer as PublicKey,
+    rentPayer: r.rent_payer as PublicKey,
     bump: r.bump,
   };
 }
