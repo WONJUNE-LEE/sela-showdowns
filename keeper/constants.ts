@@ -25,4 +25,5 @@ export const LOCK_DELAY_HOURS = 1;
 export const DURATION_HOURS = 24;
 /** Concurrent showdowns (not yet final) the `run` loop keeps going. */
 export const DEFAULT_CONCURRENT = 2;
-export const TICK_SECONDS = 30;
+/** Seconds between keeper ticks (each tick lists the program's accounts once): `KEEPER_TICK_SECONDS`, default 60. */
+export const TICK_SECONDS = Number(process.env.KEEPER_TICK_SECONDS ?? 60) || 60;
