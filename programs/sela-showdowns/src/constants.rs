@@ -12,9 +12,9 @@ compile_error!("the features `localnet` and `mainnet` are mutually exclusive");
 pub const KEEPER: Pubkey = pubkey!("8sX6wBHQK2jcdzoYcqm5kuDLxsMjcgoNbTfz8d3Rgf4s");
 
 /// The only key that may create showdowns and post prices.
-// TODO: set the real keeper key before deploying.
+// The mainnet keeper (it creates showdowns, posts prices and pays out).
 #[cfg(feature = "mainnet")]
-pub const KEEPER: Pubkey = pubkey!("11111111111111111111111111111111");
+pub const KEEPER: Pubkey = pubkey!("HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz");
 
 /// USDC (classic SPL Token, 6 decimals).
 pub const USDC_MINT: Pubkey = pubkey!("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
