@@ -1,0 +1,19 @@
+skip_local_validator = true
+
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+sela_showdowns = "7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL"
+
+[provider]
+cluster = "localnet"
+wallet = "~/.config/solana/id.json"
+
+[scripts]
+test = "cargo test --features localnet"
+
+[hooks]
