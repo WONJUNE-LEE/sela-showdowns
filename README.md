@@ -3,6 +3,8 @@
 Solana (Anchor) program for user-vs-user USDC pools on "token A vs token B:
 which rises more between lock and end".
 
+Showdown and vault accounts are never closed: their small rent is the keeper's cost, and no admin can move any vault balance. The keeper lists all program accounts each tick (fine at this scale).
+
 ## Build
 
 Exactly one of the features `localnet` (test keeper) or `mainnet` must be on.
@@ -35,6 +37,7 @@ Node 24 and pnpm. `pnpm install` once.
 - `sdk/`: client for the program (PDAs, the five instruction builders, account decoders,
   `effectiveStatus`, and a `getProgramAccounts` reader). The IDL copy is
   `sdk/idl/sela_showdowns.json`.
+  `sdk/idl/` comes from the `localnet` build; regenerate it from the `mainnet` build at deploy.
 - `keeper/`: the service we run (`pnpm keeper <command>`; env names in `.env.example`).
   `pick` chooses pairs from CoinGecko on-chain data and prints the reason for each pick;
   `create`, `lock <id>`, `settle <id>`, `payout <id>`, and `run` (the loop). `--dry-run`
