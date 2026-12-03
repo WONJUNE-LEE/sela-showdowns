@@ -19,6 +19,7 @@ import {
   settleIx,
   showdownPda,
   TOKEN_PROGRAM_ID,
+  tokenAmount,
   USDC_MINT,
   vaultPda,
   type PoolReserves,
@@ -38,10 +39,12 @@ const pct = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(3)}%`;
 
 async function main() {
   const { flags } = parseArgs(process.argv.slice(2));
-  const minutes = Number(flags.minutes ?? 3);
+  const minutes = Number(flags.minutes ?? 10);
+  const simulated = flags['simulated-move'] === undefined ? null : Number(flags['simulated-move']);
+  if (simulated !== null && !Number.isFinite(simulated)) throw new Error('--simulated-move needs a percentage, e.g. --simulated-move 3');
   const root = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
-  const programPath = typeof flags.program === 'string' ? flags.program : root('target/deploy/sela_showdowns.so');
-  if (!existsSync(programPath)) throw new Error(`${programPath} not found: build the program first with  anchor build -- --features localnet`);
+  const programPath = typeof flags.program === 'string' ? flags.program : root('demo/program/sela_showdowns.so');
+  if (!existsSync(programPath)) throw new Error(`${programPath} not found: rebuild it with  anchor build -- --features localnet  and pass --program target/deploy/sela_showdowns.so`);
   const key = process.env.COINGECKO_API_KEY;
   if (!key) throw new Error('set COINGECKO_API_KEY (a CoinGecko demo or pro key) and, for a pro key, COINGECKO_PLAN=pro');
   const plan = process.env.COINGECKO_PLAN === 'pro' ? 'pro' : 'demo';
@@ -128,20 +131,36 @@ async function main() {
   const locked = decodeShowdown(readAccount(svm, showdown));
   say(`  status ${locked.status}${locked.voidReason ? ` (${locked.voidReason})` : ''}; start prices USD ${Number(locked.startPriceA) / 1e12} and ${Number(locked.startPriceB) / 1e12}`);
 
-  // 5. Wait in real time.
-  const waitUntil = Date.now() + minutes * 60_000;
-  say();
-  say(`Step 4: waiting ${minutes} minute(s) of real time for the real prices and pools to move...`);
-  while (Date.now() < waitUntil) {
-    await sleep(Math.min(30_000, waitUntil - Date.now()));
-    say(`  ${Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000))} s left`);
+  let end: { priceA: bigint; priceB: bigint; priceTs: number };
+  if (simulated === null) {
+    // 5. Wait in real time, then settle with the real end data.
+    const waitUntil = Date.now() + minutes * 60_000;
+    say();
+    say(`Step 4: waiting ${minutes} minute(s) of real time for the real prices and pools to move...`);
+    while (Date.now() < waitUntil) {
+      await sleep(Math.min(30_000, waitUntil - Date.now()));
+      say(`  ${Math.max(0, Math.ceil((waitUntil - Date.now()) / 1000))} s left`);
+    }
+    say();
+    say('Step 5: settle with real end data, then pay out every entry.');
+    setTime(svm, Math.max(endTs, Math.floor(Date.now() / 1000)));
+    end = await snapshot();
+  } else {
+    // SIMULATED: the same declared move on token A's CoinGecko price and pool; token B unchanged.
+    const bps = BigInt(Math.round(simulated * 100));
+    say();
+    say(`Step 4: SIMULATED MOVE (not market data): token A (${a.name}) ${simulated >= 0 ? '+' : ''}${simulated}% on both its CoinGecko price and its pool's effective reserves; token B unchanged. No waiting.`);
+    const pa = parsed[0]!;
+    if ('error' in pa) throw new Error(pa.error);
+    const vaultData = readAccount(svm, pa.quoteVault);
+    const effective = tokenAmount(vaultData) + pa.virtualQuoteReserves;
+    vaultData.writeBigUInt64LE(((effective * (10_000n + bps)) / 10_000n) - pa.virtualQuoteReserves, 64);
+    setAccount(svm, pa.quoteVault, new PublicKey((svm.getAccount(address(pa.quoteVault.toBase58())) as { programAddress: string }).programAddress), vaultData);
+    setTime(svm, endTs);
+    end = { priceA: (start.priceA * (10_000n + bps)) / 10_000n, priceB: start.priceB, priceTs: endTs };
+    say();
+    say('Step 5: settle with the simulated end data, then pay out every entry.');
   }
-
-  // 6. Settle with the real end data, pay out everyone.
-  say();
-  say('Step 5: settle with real end data, then pay out every entry.');
-  setTime(svm, Math.max(endTs, Math.floor(Date.now() / 1000)));
-  const end = await snapshot();
   await send(svm, keeper, [settleIx({ keeper: keeper.pubkey, showdown: decodeShowdown(readAccount(svm, showdown)), ...end })], [keeper]);
   const s: Showdown = decodeShowdown(readAccount(svm, showdown));
   const entries = people.map((p) => ({ p, entry: decodeEntry(readAccount(svm, entryPda(showdown, p.w.pubkey))) }));
@@ -153,14 +172,14 @@ async function main() {
   const cgGrowth = (st: bigint, en: bigint) => Number(en) / Number(st) - 1;
   const poolGrowth = (st: PoolReserves, en: PoolReserves) => (Number(en.quote) / Number(en.base)) / (Number(st.quote) / Number(st.base)) - 1;
   say();
-  say('=== Result (Data by CoinGecko API) ===');
+  say(simulated === null ? '=== Result (Data by CoinGecko API, real market data) ===' : `=== Result: SIMULATED MOVE (not market data): start data is real (Data by CoinGecko API), the end data is token A ${simulated}% and token B unchanged ===`);
   const outcome =
     s.status === 'SettledA' ? `winner: ${a.name} (side A)` : s.status === 'SettledB' ? `winner: ${b.name} (side B)` : `VOID (${s.voidReason}): everyone is refunded`;
   say(outcome);
   say('growth over the window          CoinGecko price (USD)   PumpSwap pool (SOL)');
   say(`  ${a.name.padEnd(24)} ${pct(cgGrowth(s.startPriceA, s.endPriceA)).padStart(14)} ${pct(poolGrowth(s.startPoolA, s.endPoolA)).padStart(16)}`);
   say(`  ${b.name.padEnd(24)} ${pct(cgGrowth(s.startPriceB, s.endPriceB)).padStart(14)} ${pct(poolGrowth(s.startPoolB, s.endPoolB)).padStart(16)}`);
-  if (s.status === 'Void' && s.voidReason === 'Disagree') say('  (CoinGecko and the pools picked different winners, so the program voids.)');
+  if (s.status === 'Void' && s.voidReason === 'Disagree') say('  CoinGecko and the on-chain pools disagree on the winner, so everyone is refunded — the guard working.');
   say('payouts (USDC):');
   for (const { p } of entries) {
     const got = balance(svm, p.token);

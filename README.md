@@ -44,18 +44,25 @@ Node 24 and pnpm. `pnpm install` once.
 
 ### Live replay demo
 
-The demo runs the built program inside LiteSVM, takes two real PumpSwap pools from mainnet,
-and uses real CoinGecko prices at lock and at settle. It needs a CoinGecko API key (demo or
-pro) and the `localnet` build of the program:
+The demo runs the program inside LiteSVM, takes two real PumpSwap pools from mainnet, and uses
+real CoinGecko prices at lock and at settle. It needs a CoinGecko API key (demo or pro). The
+`localnet` build of the program is committed at `demo/program/sela_showdowns.so`
+(sha256 `a21a8e936617a805358b3bd21189c346c6cc045d8a99c00fc213d53e6cc3c0f1`); to use your own build instead, run
+`anchor build -- --features localnet` and pass `--program target/deploy/sela_showdowns.so`.
 
 ```sh
-anchor build -- --features localnet
 pnpm install
 export COINGECKO_API_KEY=...        # a CoinGecko demo or pro key
 export COINGECKO_PLAN=demo          # or pro
 # optional: SOLANA_RPC_URL (defaults to the public mainnet RPC)
-pnpm demo                            # waits 3 minutes of real time; --minutes 1 for a quick run
+pnpm demo                            # real data; waits 10 minutes (--minutes N to change)
+pnpm demo --simulated-move 3         # no waiting: real start data, then a SIMULATED +3% on token A only
 ```
+
+`--simulated-move` is for seeing the winner path quickly: after the real start data is locked,
+the same declared move is applied to token A's CoinGecko price and its pool's effective reserves
+(token B unchanged), labelled "SIMULATED MOVE (not market data)". The default path never uses
+simulated numbers.
 
 It picks a pair with the keeper's rules, creates a showdown, lets three test wallets enter
 (USDC is minted inside LiteSVM at the real USDC address), locks with the real start data,
