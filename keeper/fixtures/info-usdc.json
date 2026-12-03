@@ -1,0 +1,18 @@
+{
+ "data": {
+  "attributes": {
+   "mint_authority": "yes",
+   "freeze_authority": "yes",
+   "holders": {
+    "count": 9633831,
+    "distribution_percentage": {
+     "top_10": "38.4937",
+     "11_20": "5.56",
+     "21_40": "5.0777",
+     "rest": "50.8686"
+    },
+    "last_updated": "2026-12-03T04:08:33Z"
+   }
+  }
+ }
+}

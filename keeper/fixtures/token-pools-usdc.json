@@ -1,0 +1,136 @@
+{
+ "data": [
+  {
+   "id": "solana_G2h61aaxmS1QYGaR25BXDh8d9NHjfnE2Yh6WYTvZGXpP",
+   "type": "pool",
+   "attributes": {
+    "address": "G2h61aaxmS1QYGaR25BXDh8d9NHjfnE2Yh6WYTvZGXpP",
+    "name": "MONERO / USDC",
+    "pool_created_at": "2026-12-01T16:07:24Z",
+    "reserve_in_usd": "8111460400.81",
+    "volume_usd": {
+     "h24": "593976.986683673"
+    }
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_7cEoiY6aCqwPgP9ccnaC8L6DvKHJYEyg2g4E7XhdEdHz",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_9XZav5mHCvufoxB9ir9PVXp38Zvu2phwPKWy5Nb63euB",
+   "type": "pool",
+   "attributes": {
+    "address": "9XZav5mHCvufoxB9ir9PVXp38Zvu2phwPKWy5Nb63euB",
+    "name": "RIVER / USDC",
+    "pool_created_at": "2026-12-02T02:27:47Z",
+    "reserve_in_usd": "7682243879.1212",
+    "volume_usd": {
+     "h24": "547642.13070511"
+    }
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_4Uu2mgiakfQnqNcmfsqRbV7o5jNxbwYrowGvkv2n7mQp",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+   "type": "pool",
+   "attributes": {
+    "address": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+    "name": "SOL / USDC",
+    "pool_created_at": "2026-05-01T00:00:06Z",
+    "reserve_in_usd": "18860060.1378",
+    "volume_usd": {
+     "h24": "68353421.9321807"
+    }
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "orca",
+      "type": "dex"
+     }
+    }
+   }
+  },
+  {
+   "id": "solana_AffoWh61maGrTieaGwVxDRxQYpeq7CmwhhxTPQoZPede",
+   "type": "pool",
+   "attributes": {
+    "address": "AffoWh61maGrTieaGwVxDRxQYpeq7CmwhhxTPQoZPede",
+    "name": "KNTQ / USDC",
+    "pool_created_at": "2026-12-02T02:19:36Z",
+    "reserve_in_usd": "2639201708.2886",
+    "volume_usd": {
+     "h24": "476824.614387895"
+    }
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_DEErDtMXNBQxvkZsQND9kC89WZjGWUohEQvUwU12kntQ",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "raydium-clmm",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ]
+}

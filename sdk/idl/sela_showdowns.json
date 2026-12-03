@@ -1,0 +1,1246 @@
+{
+  "address": "7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL",
+  "metadata": {
+    "name": "sela_showdowns",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "User-vs-user USDC pools on which of two tokens rises more"
+  },
+  "instructions": [
+    {
+      "name": "create_showdown",
+      "docs": [
+        "Keeper only. Opens a showdown between the base tokens of two PumpSwap/WSOL pools."
+      ],
+      "discriminator": [
+        73,
+        24,
+        224,
+        161,
+        43,
+        232,
+        140,
+        74
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "writable": true,
+          "signer": true,
+          "address": "8sX6wBHQK2jcdzoYcqm5kuDLxsMjcgoNbTfz8d3Rgf4s"
+        },
+        {
+          "name": "showdown",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  115,
+                  104,
+                  111,
+                  119,
+                  100,
+                  111,
+                  119,
+                  110
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_a"
+        },
+        {
+          "name": "token_b"
+        },
+        {
+          "name": "pool_a"
+        },
+        {
+          "name": "pool_b"
+        },
+        {
+          "name": "usdc_mint",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "Holds every stake of this showdown."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "showdown"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "id",
+          "type": "u64"
+        },
+        {
+          "name": "lock_ts",
+          "type": "i64"
+        },
+        {
+          "name": "end_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "enter",
+      "docs": [
+        "Stakes `amount` USDC atoms on `side` before `lock_ts`."
+      ],
+      "discriminator": [
+        139,
+        49,
+        209,
+        114,
+        88,
+        91,
+        77,
+        134
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "signer": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "Pays the entry's rent (a sponsor, or the user)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "showdown",
+          "writable": true
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "showdown"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "user_usdc",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "showdown"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": {
+            "defined": {
+              "name": "Side"
+            }
+          }
+        },
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "lock",
+      "docs": [
+        "Keeper only. Records the start prices (USD x 1e12) and pool reserves."
+      ],
+      "discriminator": [
+        21,
+        19,
+        208,
+        43,
+        237,
+        62,
+        255,
+        87
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true,
+          "address": "8sX6wBHQK2jcdzoYcqm5kuDLxsMjcgoNbTfz8d3Rgf4s"
+        },
+        {
+          "name": "showdown",
+          "writable": true
+        },
+        {
+          "name": "pool_a"
+        },
+        {
+          "name": "base_vault_a"
+        },
+        {
+          "name": "quote_vault_a"
+        },
+        {
+          "name": "pool_b"
+        },
+        {
+          "name": "base_vault_b"
+        },
+        {
+          "name": "quote_vault_b"
+        }
+      ],
+      "args": [
+        {
+          "name": "price_a",
+          "type": "u64"
+        },
+        {
+          "name": "price_b",
+          "type": "u64"
+        },
+        {
+          "name": "price_ts",
+          "type": "i64"
+        }
+      ]
+    },
+    {
+      "name": "payout",
+      "docs": [
+        "Pays one entry out (refund, winnings or nothing) and closes it."
+      ],
+      "discriminator": [
+        149,
+        140,
+        194,
+        236,
+        174,
+        189,
+        6,
+        239
+      ],
+      "accounts": [
+        {
+          "name": "showdown"
+        },
+        {
+          "name": "entry",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  101,
+                  110,
+                  116,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "showdown"
+              },
+              {
+                "kind": "account",
+                "path": "entry.user",
+                "account": "Entry"
+              }
+            ]
+          }
+        },
+        {
+          "name": "rent_payer",
+          "writable": true
+        },
+        {
+          "name": "user_usdc",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "showdown"
+              },
+              {
+                "kind": "account",
+                "path": "token_program"
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle",
+      "docs": [
+        "Keeper only. Records the end prices and picks the winner, or voids."
+      ],
+      "discriminator": [
+        175,
+        42,
+        185,
+        87,
+        144,
+        131,
+        102,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "keeper",
+          "signer": true,
+          "address": "8sX6wBHQK2jcdzoYcqm5kuDLxsMjcgoNbTfz8d3Rgf4s"
+        },
+        {
+          "name": "showdown",
+          "writable": true
+        },
+        {
+          "name": "pool_a"
+        },
+        {
+          "name": "base_vault_a"
+        },
+        {
+          "name": "quote_vault_a"
+        },
+        {
+          "name": "pool_b"
+        },
+        {
+          "name": "base_vault_b"
+        },
+        {
+          "name": "quote_vault_b"
+        }
+      ],
+      "args": [
+        {
+          "name": "price_a",
+          "type": "u64"
+        },
+        {
+          "name": "price_b",
+          "type": "u64"
+        },
+        {
+          "name": "price_ts",
+          "type": "i64"
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Entry",
+      "discriminator": [
+        63,
+        18,
+        152,
+        113,
+        215,
+        246,
+        221,
+        250
+      ]
+    },
+    {
+      "name": "Showdown",
+      "discriminator": [
+        75,
+        3,
+        192,
+        212,
+        18,
+        35,
+        105,
+        13
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "Entered",
+      "discriminator": [
+        247,
+        164,
+        21,
+        222,
+        219,
+        178,
+        237,
+        160
+      ]
+    },
+    {
+      "name": "Locked",
+      "discriminator": [
+        188,
+        53,
+        118,
+        62,
+        64,
+        12,
+        198,
+        84
+      ]
+    },
+    {
+      "name": "PaidOut",
+      "discriminator": [
+        6,
+        137,
+        209,
+        225,
+        252,
+        53,
+        249,
+        252
+      ]
+    },
+    {
+      "name": "Settled",
+      "discriminator": [
+        232,
+        210,
+        40,
+        17,
+        142,
+        124,
+        145,
+        238
+      ]
+    },
+    {
+      "name": "ShowdownCreated",
+      "discriminator": [
+        18,
+        208,
+        134,
+        220,
+        52,
+        44,
+        160,
+        102
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotKeeper",
+      "msg": "Signer is not the keeper"
+    },
+    {
+      "code": 6001,
+      "name": "InvalidSchedule",
+      "msg": "Need now < lock_ts < end_ts"
+    },
+    {
+      "code": 6002,
+      "name": "NotPumpSwapPool",
+      "msg": "Account is not a PumpSwap pool"
+    },
+    {
+      "code": 6003,
+      "name": "BaseMintMismatch",
+      "msg": "Pool base mint does not match the token"
+    },
+    {
+      "code": 6004,
+      "name": "QuoteNotWsol",
+      "msg": "Pool is not quoted in WSOL"
+    },
+    {
+      "code": 6005,
+      "name": "SameToken",
+      "msg": "Both sides use the same token"
+    },
+    {
+      "code": 6006,
+      "name": "BadPoolReserves",
+      "msg": "Pool reserves are empty or out of range"
+    },
+    {
+      "code": 6007,
+      "name": "WrongPoolAccount",
+      "msg": "Account is not the stored pool or vault"
+    },
+    {
+      "code": 6008,
+      "name": "WrongStatus",
+      "msg": "Showdown is not in the required status"
+    },
+    {
+      "code": 6009,
+      "name": "EntriesClosed",
+      "msg": "Entries are closed"
+    },
+    {
+      "code": 6010,
+      "name": "StakeTooSmall",
+      "msg": "Stake is below the minimum"
+    },
+    {
+      "code": 6011,
+      "name": "UserCapExceeded",
+      "msg": "Stake exceeds the per-user cap"
+    },
+    {
+      "code": 6012,
+      "name": "TotalCapExceeded",
+      "msg": "Stake exceeds the showdown cap"
+    },
+    {
+      "code": 6013,
+      "name": "SideMismatch",
+      "msg": "An entry cannot switch sides"
+    },
+    {
+      "code": 6014,
+      "name": "OutsideLockWindow",
+      "msg": "Outside the lock window"
+    },
+    {
+      "code": 6015,
+      "name": "OutsideSettleWindow",
+      "msg": "Outside the settle window"
+    },
+    {
+      "code": 6016,
+      "name": "ZeroPrice",
+      "msg": "Price must be positive"
+    },
+    {
+      "code": 6017,
+      "name": "StalePrice",
+      "msg": "Price timestamp is too far from the clock"
+    },
+    {
+      "code": 6018,
+      "name": "NotFinal",
+      "msg": "Showdown is not final yet"
+    },
+    {
+      "code": 6019,
+      "name": "WrongTokenOwner",
+      "msg": "Token account is not owned by the entry's user"
+    },
+    {
+      "code": 6020,
+      "name": "WrongRentPayer",
+      "msg": "Account is not the entry's rent payer"
+    },
+    {
+      "code": 6021,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Entered",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "showdown",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "entry_amount",
+            "docs": [
+              "The user's stake after this entry."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Entry",
+      "docs": [
+        "One user's stake in a showdown. PDA `[\"entry\", showdown, user]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "USDC atoms staked."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "rent_payer",
+            "docs": [
+              "Paid the rent for this account; gets it back when the entry is paid out."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Locked",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "showdown",
+            "type": "pubkey"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "Status"
+              }
+            }
+          },
+          {
+            "name": "void_reason",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "VoidReason"
+                }
+              }
+            }
+          },
+          {
+            "name": "price_a",
+            "type": "u64"
+          },
+          {
+            "name": "price_b",
+            "type": "u64"
+          },
+          {
+            "name": "price_ts",
+            "type": "i64"
+          },
+          {
+            "name": "pool_a",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "pool_b",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PaidOut",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "showdown",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "Side"
+              }
+            }
+          },
+          {
+            "name": "amount",
+            "docs": [
+              "USDC atoms sent to the user (0 for the losing side)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PoolReserves",
+      "docs": [
+        "A PumpSwap pool's reserves as the AMM trades at them, in raw atoms:",
+        "`base` = base vault amount, `quote` = effective quote reserves in lamports",
+        "(see `pump::effective_quote_reserves`). Price = quote / base."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "base",
+            "type": "u64"
+          },
+          {
+            "name": "quote",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Settled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "showdown",
+            "type": "pubkey"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "Status"
+              }
+            }
+          },
+          {
+            "name": "void_reason",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "VoidReason"
+                }
+              }
+            }
+          },
+          {
+            "name": "price_a",
+            "type": "u64"
+          },
+          {
+            "name": "price_b",
+            "type": "u64"
+          },
+          {
+            "name": "price_ts",
+            "type": "i64"
+          },
+          {
+            "name": "pool_a",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "pool_b",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Showdown",
+      "docs": [
+        "One \"token A vs token B\" showdown. PDA `[\"showdown\", id (u64 LE)]`.",
+        "",
+        "CoinGecko prices are USD per whole token, scaled by 1e12",
+        "(1 USD = 1_000_000_000_000). Only ratios of prices are used."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "token_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "base_vault_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_vault_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "base_vault_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "quote_vault_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "lock_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          },
+          {
+            "name": "total_a",
+            "docs": [
+              "USDC atoms staked on each side."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_b",
+            "type": "u64"
+          },
+          {
+            "name": "start_price_a",
+            "type": "u64"
+          },
+          {
+            "name": "start_price_b",
+            "type": "u64"
+          },
+          {
+            "name": "end_price_a",
+            "type": "u64"
+          },
+          {
+            "name": "end_price_b",
+            "type": "u64"
+          },
+          {
+            "name": "start_price_ts",
+            "docs": [
+              "CoinGecko timestamps of the start and end prices."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "end_price_ts",
+            "type": "i64"
+          },
+          {
+            "name": "start_pool_a",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "start_pool_b",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "end_pool_a",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "end_pool_b",
+            "type": {
+              "defined": {
+                "name": "PoolReserves"
+              }
+            }
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "Status"
+              }
+            }
+          },
+          {
+            "name": "void_reason",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "VoidReason"
+                }
+              }
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ShowdownCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "showdown",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "token_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "token_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_a",
+            "type": "pubkey"
+          },
+          {
+            "name": "pool_b",
+            "type": "pubkey"
+          },
+          {
+            "name": "lock_ts",
+            "type": "i64"
+          },
+          {
+            "name": "end_ts",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Side",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "A"
+          },
+          {
+            "name": "B"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Status",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Open"
+          },
+          {
+            "name": "Live"
+          },
+          {
+            "name": "SettledA"
+          },
+          {
+            "name": "SettledB"
+          },
+          {
+            "name": "Void"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VoidReason",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "OneSided"
+          },
+          {
+            "name": "Disagree"
+          },
+          {
+            "name": "Tie"
+          }
+        ]
+      }
+    }
+  ]
+}
