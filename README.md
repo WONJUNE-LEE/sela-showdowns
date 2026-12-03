@@ -22,7 +22,7 @@ anchor test -- --features localnet
 cargo test --features localnet
 ```
 
-Refresh the mainnet pool fixtures (public RPC and GeckoTerminal):
+Refresh the mainnet pool fixtures (public RPC):
 
 ```sh
 python3 scripts/fetch-fixtures.py

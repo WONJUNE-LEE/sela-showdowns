@@ -5,10 +5,9 @@ Usage: python3 scripts/fetch-fixtures.py [POOL ...]
 
 For each pool this stores the pool account, its base and quote vault token
 accounts (read in one getMultipleAccounts call, so all from the same slot) and,
-for the price-formula tests, the base mint's decimals, GeckoTerminal's
-`base_token_price_native_currency` fetched right after, and the numbers of the
-pool's latest PumpSwap `BuyEvent` (so a test can replay one real trade).
-Uses only public endpoints and the Python standard library. Output:
+for the price-formula test, the numbers of the pool's latest PumpSwap
+`BuyEvent` (so the test can replay one real trade). Uses only the public RPC
+and the Python standard library. Output:
 programs/sela-showdowns/tests/fixtures/pools.json
 """
 import base64
@@ -20,7 +19,6 @@ import time
 import urllib.request
 
 RPC = "https://api.mainnet-beta.solana.com"
-GECKO = "https://api.geckoterminal.com/api/v2/networks/solana/pools/"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "programs/sela-showdowns/tests/fixtures/pools.json"
 
 # Two plain pools (one with a Token-2022 base) and one boosted pool
@@ -43,16 +41,12 @@ def b58(raw: bytes) -> str:
     return "1" * (len(raw) - len(raw.lstrip(b"\0"))) + out
 
 
-def post(url, body=None):
-    time.sleep(1.0)  # stay polite with the public endpoints
-    headers = {"accept": "application/json", "content-type": "application/json"}
-    data = json.dumps(body).encode() if body is not None else None
-    with urllib.request.urlopen(urllib.request.Request(url, data, headers)) as resp:
-        return json.load(resp)
-
-
 def rpc(method, params):
-    reply = post(RPC, {"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+    time.sleep(1.0)  # stay polite with the public endpoint
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    request = urllib.request.Request(RPC, body, {"content-type": "application/json"})
+    with urllib.request.urlopen(request) as resp:
+        reply = json.load(resp)
     if "error" in reply:
         raise RuntimeError(f"{method}: {reply['error']}")
     return reply["result"]
@@ -125,20 +119,17 @@ def main():
     for pool, name in pools.items():
         _, (pool_acc,) = accounts([pool])
         data = base64.b64decode(pool_acc["data"])
-        base_mint, base_vault, quote_vault = b58(data[43:75]), b58(data[139:171]), b58(data[171:203])
-        slot, (pool_acc, base_acc, quote_acc, mint_acc) = accounts([pool, base_vault, quote_vault, base_mint])
-        gecko = post(GECKO + pool)["data"]["attributes"]
+        base_vault, quote_vault = b58(data[139:171]), b58(data[171:203])
+        slot, (pool_acc, base_acc, quote_acc) = accounts([pool, base_vault, quote_vault])
         fixtures.append({
             "name": name,
             "slot": slot,
             "pool": pool_acc,
             "base_vault": base_acc,
             "quote_vault": quote_acc,
-            "base_decimals": base64.b64decode(mint_acc["data"])[44],
-            "geckoterminal_base_price_in_sol": gecko["base_token_price_native_currency"],
             "latest_buy": latest_buy(pool),
         })
-        print(f"{name}: slot {slot}, GeckoTerminal {gecko['base_token_price_native_currency']} SOL")
+        print(f"{name}: slot {slot}")
     OUT.write_text(json.dumps({"pools": fixtures}, indent=1) + "\n")
     print(f"wrote {OUT}")
 
