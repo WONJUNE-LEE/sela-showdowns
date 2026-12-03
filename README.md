@@ -50,7 +50,7 @@ Node 24 and pnpm. `pnpm install` once.
 The demo runs the program inside LiteSVM, takes two real PumpSwap pools from mainnet, and uses
 real CoinGecko prices at lock and at settle. It needs a CoinGecko API key (demo or pro). The
 `localnet` build of the program is committed at `demo/program/sela_showdowns.so`
-(sha256 `a21a8e936617a805358b3bd21189c346c6cc045d8a99c00fc213d53e6cc3c0f1`); to use your own build instead, run
+(sha256 `f52e5a037881778d5db6aadb47d08a0a7105cbfeb8922e9705dbc13a2b2a4730`); to use your own build instead, run
 `anchor build -- --features localnet` and pass `--program target/deploy/sela_showdowns.so`.
 
 ```sh

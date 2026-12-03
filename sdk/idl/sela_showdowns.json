@@ -73,7 +73,8 @@
         {
           "name": "vault",
           "docs": [
-            "Holds every stake of this showdown."
+            "Holds every stake of this showdown. `init_if_needed` because anyone can",
+            "create this associated token account before the keeper does."
           ],
           "writable": true,
           "pda": {
