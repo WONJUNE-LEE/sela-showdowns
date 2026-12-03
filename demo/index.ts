@@ -1,5 +1,6 @@
 // Live replay of one showdown, offline: no wallet, no funds. LiteSVM runs the built program;
 // the two PumpSwap pools and the prices are real (mainnet RPC + CoinGecko).
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { address, createKeyPairFromBytes, generateKeyPair, lamports } from '@solana/kit';
 import { Connection, PublicKey } from '@solana/web3.js';
@@ -40,6 +41,7 @@ async function main() {
   const minutes = Number(flags.minutes ?? 3);
   const root = (rel: string) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
   const programPath = typeof flags.program === 'string' ? flags.program : root('target/deploy/sela_showdowns.so');
+  if (!existsSync(programPath)) throw new Error(`${programPath} not found: build the program first with  anchor build -- --features localnet`);
   const key = process.env.COINGECKO_API_KEY;
   if (!key) throw new Error('set COINGECKO_API_KEY (a CoinGecko demo or pro key) and, for a pro key, COINGECKO_PLAN=pro');
   const plan = process.env.COINGECKO_PLAN === 'pro' ? 'pro' : 'demo';
