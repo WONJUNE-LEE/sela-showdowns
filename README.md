@@ -66,7 +66,7 @@ In the Sela app, the live percentage and the race chart of a showdown use CoinGe
 - Keeper: `HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`
 - Upgrade authority: `BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`
 - Build: `anchor build -- --features mainnet` (Anchor 1.2.2, Solana CLI 4.1.2). `deploy/mainnet/sela_showdowns.so` has sha256 `b7f5bf3334c49dbf0b5bbff64fda27b3fc9122befe52ae36fa7113b2cd963cd7`.
-- Deployed: <Solscan link — added after deploy>
+- Deployed on mainnet on 2026-12-09 (slot 479380086): https://solscan.io/account/7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL. The on-chain program data matches `deploy/mainnet/sela_showdowns.so` byte for byte (`solana program dump`, then sha256 over the program length).
 
 `sdk/idl/sela_showdowns.json` is the localnet IDL. The SDK and the demo use it to decode accounts. `deploy/mainnet/sela_showdowns.idl.json` is the IDL of the mainnet build. The two differ only in the keeper address.
 
