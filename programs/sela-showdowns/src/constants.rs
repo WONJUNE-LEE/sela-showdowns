@@ -34,5 +34,10 @@ pub const SETTLE_GRACE: i64 = 86_400;
 /// the on-chain clock.
 pub const PRICE_MAX_AGE: u64 = 300;
 
+/// `close_showdown` needs the vault to hold fewer USDC atoms than this. Every
+/// unpaid stake is at least `MIN_STAKE`, while the rounding dust left after all
+/// winners are paid is under one atom per winner (at most 500 winners).
+pub const CLOSE_DUST_MAX: u64 = 1_000;
+
 pub const SHOWDOWN_SEED: &[u8] = b"showdown";
 pub const ENTRY_SEED: &[u8] = b"entry";

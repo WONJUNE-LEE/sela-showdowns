@@ -61,4 +61,11 @@ pub mod sela_showdowns {
     pub fn payout(ctx: Context<Payout>) -> Result<()> {
         instructions::payout::handle_payout(ctx)
     }
+
+    /// Keeper only. Once a showdown is final and its vault holds under
+    /// `CLOSE_DUST_MAX` atoms, moves the dust to the keeper and closes the
+    /// vault and the showdown (rent to the keeper).
+    pub fn close_showdown(ctx: Context<CloseShowdown>) -> Result<()> {
+        instructions::close_showdown::handle_close_showdown(ctx)
+    }
 }

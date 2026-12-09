@@ -186,13 +186,19 @@ impl Env {
     pub fn new_user(&mut self, usdc: u64) -> User {
         let kp = Keypair::new();
         self.svm.airdrop(&kp.pubkey(), 1_000_000_000).unwrap();
+        let account = self.usdc_account(&kp.pubkey(), usdc);
+        User { kp, usdc: account }
+    }
+
+    /// A new USDC token account owned by `owner`.
+    pub fn usdc_account(&mut self, owner: &Pubkey, usdc: u64) -> Pubkey {
         let account = Keypair::new().pubkey();
         self.set(
             account,
             token::ID,
-            token_account_data(&USDC_MINT, &kp.pubkey(), usdc),
+            token_account_data(&USDC_MINT, owner, usdc),
         );
-        User { kp, usdc: account }
+        account
     }
 
     pub fn usdc(&self, account: &Pubkey) -> u64 {
@@ -389,5 +395,29 @@ impl Env {
         let ix = self.payout_ix(id, &user.kp.pubkey(), &user.usdc, &user.kp.pubkey());
         let cranker = self.cranker.insecure_clone();
         self.send(ix, &[&cranker])
+    }
+
+    pub fn close_ix(&self, id: u64, keeper: &Pubkey, keeper_usdc: &Pubkey) -> Instruction {
+        let showdown = showdown_pda(id);
+        Instruction::new_with_bytes(
+            sela_showdowns::ID,
+            &instruction::CloseShowdown {}.data(),
+            accounts::CloseShowdown {
+                keeper: *keeper,
+                showdown,
+                vault: vault(&showdown),
+                keeper_usdc: *keeper_usdc,
+                usdc_mint: USDC_MINT,
+                token_program: token::ID,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// `close_showdown` signed by the keeper.
+    pub fn close(&mut self, id: u64, keeper_usdc: &Pubkey) -> TransactionResult {
+        let keeper = self.keeper.insecure_clone();
+        let ix = self.close_ix(id, &keeper.pubkey(), keeper_usdc);
+        self.send(ix, &[&keeper])
     }
 }
