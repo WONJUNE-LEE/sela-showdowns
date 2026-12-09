@@ -25,6 +25,16 @@ Price posts must be at most 300 seconds old against the chain clock and must be 
 - The program is upgradeable. The Sela team keeps the upgrade authority (`BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`, see `deploy/mainnet/README.md`). An upgrade could change these rules.
 - Showdown and vault accounts are never closed, so no admin can move a vault balance. Their small rent is the keeper's cost.
 
+### Numbers and risk
+
+A showdown is a small relative-value position: "A outperforms B over 24 hours", with the stake as the most you can lose.
+
+- **Integer money math.** Amounts are USDC base units (6 decimals). A winner gets `stake + floor(stake × losing total ÷ winning total)`, computed in 128-bit integers. The rounding dust (less than one base unit per winning entry) stays in the vault. A void refunds the exact stake.
+- **Limits** (program constants): 1 to 10 USDC per user per showdown, 500 USDC per showdown in total.
+- **Two sources must agree.** CoinGecko's prices pick the winner. The program reads both PumpSwap pools itself at lock and at settle and compares pool growth with exact 256-bit cross-multiplication. If the two disagree, if CoinGecko shows a tie, or if one side has no entries, the showdown is void and everyone is refunded. On 2026-12-03 we measured CoinGecko prices against each token's top pool for 30 tokens: the gap was a median 51 bps for long-tail tokens and up to about 300 bps. So a very close race is expected to void rather than pay out on a winner the two sources dispute.
+- **Stale data voids; it is never guessed.** Price posts more than 300 seconds old against the chain clock, or zero, are refused. A showdown not locked within 1 hour of its lock time, or not settled within 24 hours of its end time, counts as void, and anyone can send the refunds.
+- **What remains.** The keeper chooses the pairs and when to post prices within the windows. The program is upgradeable (see Trust model). A large trade at the moment of a read can move a pool; the caps keep the pot small. The "if you win" amount shown before entering is an estimate: the final payout depends on how much the other side holds at lock.
+
 ## How CoinGecko API is used
 
 The keeper calls the CoinGecko on-chain API (GeckoTerminal data) from `keeper/coingecko.ts`. Pair selection is in `keeper/pick.ts`, and its limits are in `keeper/constants.ts`.
