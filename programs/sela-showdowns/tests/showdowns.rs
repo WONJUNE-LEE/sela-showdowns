@@ -1,10 +1,11 @@
 mod common;
 
-use anchor_lang::error::ErrorCode as AnchorError;
+use anchor_lang::{error::ErrorCode as AnchorError, Discriminator};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use common::*;
 use sela_showdowns::{
-    error::ShowdownError, pump::PUMPSWAP_PROGRAM_ID, Side, Status, VoidReason, LOCK_GRACE,
-    SETTLE_GRACE, USDC_MINT,
+    error::ShowdownError, events::ShowdownCreated, pump::PUMPSWAP_PROGRAM_ID, Side, Status,
+    VoidReason, LOCK_GRACE, SETTLE_GRACE, USDC_MINT,
 };
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -351,4 +352,129 @@ fn vault_preexisting() {
     assert_eq!(env.usdc(&u1.usdc), 8_000_000 + 5_000_000);
     assert_eq!(env.usdc(&u2.usdc), 7_000_000);
     assert_eq!(env.usdc(&vault(&s)), 500, "the pre-existing USDC stays as dust");
+}
+
+/// Showdown `id`'s raw bytes and lamports.
+fn showdown_raw(env: &Env, id: u64) -> (Vec<u8>, u64) {
+    let account = env.svm.get_account(&showdown_pda(id)).unwrap();
+    (account.data, account.lamports)
+}
+
+/// How many `ShowdownCreated` events a transaction emitted.
+fn created_events(logs: &[String]) -> usize {
+    logs.iter()
+        .filter_map(|line| line.strip_prefix("Program data: "))
+        .filter(|data| {
+            BASE64
+                .decode(data)
+                .unwrap()
+                .starts_with(ShowdownCreated::DISCRIMINATOR)
+        })
+        .count()
+}
+
+/// Two first entries race, each as [create, enter]: both land. A create of an
+/// existing showdown with the same values changes nothing and emits nothing.
+#[test]
+fn create_twice_same_params_is_noop() {
+    let mut env = Env::new();
+    let keeper = env.keeper.insecure_clone();
+    let (a, b) = (&env.pools[0], &env.pools[2]);
+    let create = env.create_ix(ID, a.base_mint, a.pool, b.base_mint, b.pool);
+    let (u1, u2) = (env.new_user(10_000_000), env.new_user(10_000_000));
+
+    let enter1 = env.enter_ix(ID, &u1, &u1.kp.pubkey(), Side::A, 2_000_000);
+    let first = env
+        .send_all(&[create.clone(), enter1], &[&keeper, &u1.kp])
+        .unwrap();
+    assert_eq!(created_events(&first.logs), 1);
+
+    let before = showdown_raw(&env, ID);
+    let again = env.send(create.clone(), &[&keeper]).unwrap();
+    assert_eq!(created_events(&again.logs), 0);
+    assert_eq!(showdown_raw(&env, ID), before, "the stake on A is kept");
+
+    let enter2 = env.enter_ix(ID, &u2, &u2.kp.pubkey(), Side::B, 3_000_000);
+    let second = env.send_all(&[create, enter2], &[&keeper, &u2.kp]).unwrap();
+    assert_eq!(created_events(&second.logs), 0);
+    let s = env.showdown(ID);
+    assert_eq!(
+        (s.total_a, s.total_b, s.lock_ts, s.end_ts, s.status),
+        (2_000_000, 3_000_000, LOCK, END, Status::Open)
+    );
+    assert_eq!(env.usdc(&vault(&showdown_pda(ID))), 5_000_000);
+}
+
+/// A create of an existing showdown with any other token, pool, pool vault or
+/// time fails and leaves the showdown as it was.
+#[test]
+fn create_twice_other_params_fails() {
+    let mut env = env();
+    let u1 = env.new_user(10_000_000);
+    env.enter(ID, &u1, Side::A, 2_000_000).unwrap();
+    let keeper = env.keeper.insecure_clone();
+    let before = showdown_raw(&env, ID);
+    let (t0, p0) = (env.pools[0].base_mint, env.pools[0].pool);
+    let (t1, p1) = (env.pools[1].base_mint, env.pools[1].pool);
+    let (t2, p2) = (env.pools[2].base_mint, env.pools[2].pool);
+
+    // Pool 0's bytes at another address: same token and vaults, another pool.
+    let pool0 = env.svm.get_account(&p0).unwrap().data;
+    let pool0_copy = Keypair::new().pubkey();
+    env.set(pool0_copy, PUMPSWAP_PROGRAM_ID, pool0.clone());
+
+    let cases = [
+        (
+            "another token B",
+            env.create_ix_at(ID, t0, p0, t1, p1, LOCK, END),
+        ),
+        (
+            "sides swapped",
+            env.create_ix_at(ID, t2, p2, t0, p0, LOCK, END),
+        ),
+        (
+            "another pool A",
+            env.create_ix_at(ID, t0, pool0_copy, t2, p2, LOCK, END),
+        ),
+        (
+            "another lock_ts",
+            env.create_ix_at(ID, t0, p0, t2, p2, LOCK + 1, END),
+        ),
+        (
+            "another end_ts",
+            env.create_ix_at(ID, t0, p0, t2, p2, LOCK, END + 1),
+        ),
+    ];
+    for (case, ix) in cases {
+        assert_err(env.send(ix, &[&keeper]), ShowdownError::OfferMismatch);
+        assert_eq!(showdown_raw(&env, ID), before, "{case}");
+    }
+
+    // Pool 0 now names another base vault, then another quote vault.
+    for (case, at) in [("base vault", 139), ("quote vault", 171)] {
+        let mut moved = pool0.clone();
+        moved[at..at + 32].copy_from_slice(Keypair::new().pubkey().as_ref());
+        env.set(p0, PUMPSWAP_PROGRAM_ID, moved);
+        assert_err(env.create(ID, 0, 2), ShowdownError::OfferMismatch);
+        assert_eq!(showdown_raw(&env, ID), before, "{case}");
+    }
+
+    env.set(p0, PUMPSWAP_PROGRAM_ID, pool0);
+    env.create(ID, 0, 2).unwrap();
+    assert_eq!(showdown_raw(&env, ID), before);
+}
+
+/// One expiry rule whether the showdown exists or not: no create from lock_ts on.
+#[test]
+fn create_after_lock_refused() {
+    let mut env = env();
+    let before = showdown_raw(&env, ID);
+    env.warp(LOCK);
+    assert_err(env.create(ID, 0, 2), ShowdownError::InvalidSchedule);
+    assert_err(env.create(ID + 1, 0, 2), ShowdownError::InvalidSchedule);
+    assert_eq!(showdown_raw(&env, ID), before);
+    assert!(env
+        .svm
+        .get_account(&showdown_pda(ID + 1))
+        .is_none_or(|account| account.lamports == 0));
 }

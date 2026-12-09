@@ -167,8 +167,13 @@ impl Env {
     }
 
     pub fn send(&mut self, ix: Instruction, signers: &[&Keypair]) -> TransactionResult {
+        self.send_all(&[ix], signers)
+    }
+
+    /// Sends several instructions in one transaction; `signers[0]` pays the fee.
+    pub fn send_all(&mut self, ixs: &[Instruction], signers: &[&Keypair]) -> TransactionResult {
         let msg = Message::new_with_blockhash(
-            &[ix],
+            ixs,
             Some(&signers[0].pubkey()),
             &self.svm.latest_blockhash(),
         );
@@ -218,13 +223,28 @@ impl Env {
         token_b: Pubkey,
         pool_b: Pubkey,
     ) -> Instruction {
+        self.create_ix_at(id, token_a, pool_a, token_b, pool_b, LOCK, END)
+    }
+
+    /// `create_showdown` with a chosen schedule.
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_ix_at(
+        &self,
+        id: u64,
+        token_a: Pubkey,
+        pool_a: Pubkey,
+        token_b: Pubkey,
+        pool_b: Pubkey,
+        lock_ts: i64,
+        end_ts: i64,
+    ) -> Instruction {
         let showdown = showdown_pda(id);
         Instruction::new_with_bytes(
             sela_showdowns::ID,
             &instruction::CreateShowdown {
                 id,
-                lock_ts: LOCK,
-                end_ts: END,
+                lock_ts,
+                end_ts,
             }
             .data(),
             accounts::CreateShowdown {
