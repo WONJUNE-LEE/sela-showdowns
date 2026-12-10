@@ -8,11 +8,12 @@ This repo holds the new feature's own parts: the on-chain program, the TypeScrip
 
 ## How it works
 
-1. **Create.** The keeper creates a showdown for two tokens, each with its PumpSwap pool (quoted in WSOL). It sets a lock time and an end time (`create_showdown`).
+1. **Create.** The keeper picks two tokens, each with its PumpSwap pool (quoted in WSOL), and sets a lock time and an end time. The showdown is created at its first entry: `create_showdown` runs in the same transaction as the first `enter`, co-signed by the keeper. A second create with the same values does nothing. A create with different values fails (`OfferMismatch`).
 2. **Enter.** Before the lock time, a user stakes 1 to 10 USDC on side A or B. One entry per user per showdown, one side. Stakes go to a USDC vault owned by the showdown account (`enter`). A showdown holds at most 500 USDC in total.
 3. **Lock.** After the lock time the keeper posts the two CoinGecko USD prices. The program also reads both PumpSwap pools on-chain and stores their reserves (`lock`). If one side has no entries, the showdown is void (one-sided).
 4. **Settle.** After the end time the keeper posts the end prices, and the program reads the pools again (`settle`). The winner by CoinGecko is the token with the larger price ratio (end ÷ start). The winner by the pools is the token with the larger pool price ratio. If the two winners differ, the showdown is void. If both tokens moved by exactly the same ratio on CoinGecko, it is void (tie). Otherwise the showdown is settled for that side.
-5. **Payout.** Anyone can send `payout` for an entry. A void showdown refunds the stake. On a settled showdown, a winner gets `stake + floor(stake × losing total ÷ winning total)`, and a loser gets nothing. There are no fees and no admin withdrawal. The entry account is closed and its rent goes back to whoever paid it. The keeper pays out every entry.
+5. **Payout.** Anyone can send `payout` for an entry. A void showdown refunds the stake. On a settled showdown, a winner gets `stake + floor(stake × losing total ÷ winning total)`, and a loser gets nothing. There are no fees. The entry account is closed and its rent goes back to whoever paid it. The keeper pays out every entry.
+6. **Close.** A day after the end, the keeper closes the finished showdown (`close_showdown`). This works only when the vault holds less than 1,000 base units (0.001 USDC), which is rounding dust. The dust goes to the keeper's USDC account. The rent of the showdown account and the vault goes back to the keeper.
 
 Timeouts (the program derives them from the clock, no transaction needed): an Open showdown more than 1 hour past its lock time, or a Live showdown more than 24 hours past its end time, counts as void. Anyone can then send the refund payouts.
 
@@ -20,16 +21,17 @@ Price posts must be at most 300 seconds old against the chain clock and must be 
 
 ### Trust model
 
-- The keeper key (`HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`) is the only key that can create showdowns and post prices. It cannot pick a winner the chain disagrees with: the program settles for a side only when the CoinGecko prices and the on-chain PumpSwap pool reserves agree on it. Otherwise the showdown is void and everyone is refunded.
+- The keeper key (`HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`) is the only key that can create showdowns, post prices and close showdowns. It is compiled into the program. It cannot pick a winner the chain disagrees with: the program settles for a side only when the CoinGecko prices and the on-chain PumpSwap pool reserves agree on it. Otherwise the showdown is void and everyone is refunded.
 - The keeper can still choose which pairs to create and when to post prices, within the lock and settle windows.
-- The program is upgradeable. The Sela team keeps the upgrade authority (`BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`, see `deploy/mainnet/README.md`). An upgrade could change these rules.
-- Showdown and vault accounts are never closed, so no admin can move a vault balance. Their small rent is the keeper's cost.
+- The program is upgradeable. The Sela team keeps the upgrade authority (`BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`, see `deploy/mainnet/README.md`). An upgrade could change these rules. The program was upgraded on 2026-12-10: `create_showdown` became idempotent (a market is created at its first entry, co-signed by the keeper) and `close_showdown` was added. Account layouts did not change.
+- The keeper can close a finished showdown only when its vault holds less than 0.001 USDC (1,000 base units), which is rounding dust. The dust goes to the keeper. The keeper cannot move a stake: while the vault holds 1,000 base units or more, the close fails. The keeper pays the rent of the showdown and vault accounts at creation and gets it back at close.
 
 ### Numbers and risk
 
 A showdown is a small relative-value position: "A outperforms B over 24 hours", with the stake as the most you can lose.
 
 - **Integer money math.** Amounts are USDC base units (6 decimals). A winner gets `stake + floor(stake × losing total ÷ winning total)`, computed in 128-bit integers. The rounding dust (less than one base unit per winning entry) stays in the vault. A void refunds the exact stake.
+- **Close rule.** `close_showdown` needs a final showdown (settled or void) and a vault with less than 1,000 base units. Only the keeper can send it. One known limit: anyone can send 1,000 base units or more to a vault, and that blocks the close of that showdown. No stake moves; the showdown stays open and its accounts keep their rent.
 - **Limits** (program constants): 1 to 10 USDC per user per showdown, 500 USDC per showdown in total.
 - **Two sources must agree.** CoinGecko's prices pick the winner. The program reads both PumpSwap pools itself at lock and at settle and compares pool growth with exact 256-bit cross-multiplication. If the two disagree, if CoinGecko shows a tie, or if one side has no entries, the showdown is void and everyone is refunded. On 2026-12-03 we measured CoinGecko prices against each token's top pool for 30 tokens: the gap was a median 51 bps for long-tail tokens and up to about 300 bps. So a very close race is expected to void rather than pay out on a winner the two sources dispute.
 - **Stale data voids; it is never guessed.** Price posts more than 300 seconds old against the chain clock, or zero, are refused. A showdown not locked within 1 hour of its lock time, or not settled within 24 hours of its end time, counts as void, and anyone can send the refunds.
@@ -55,18 +57,19 @@ In the Sela app, the live percentage and the race chart of a showdown use CoinGe
 
 ## How Solana is used
 
-- **Anchor program** (`programs/sela-showdowns`, Anchor 1.2.2). Accounts: `Showdown` (tokens, pools, vaults, times, totals, start and end prices and reserves, status, void reason) and `Entry` (user, side, amount, who paid the rent). Five instructions: `create_showdown`, `enter`, `lock`, `settle`, `payout`. Events are emitted at each step.
-- **USDC vault.** Each showdown owns an associated token account for USDC (the mainnet USDC mint, classic SPL Token). Only the program can move funds out of it, through `payout`.
+- **Anchor program** (`programs/sela-showdowns`, Anchor 1.2.2). Accounts: `Showdown` (tokens, pools, vaults, times, totals, start and end prices and reserves, status, void reason) and `Entry` (user, side, amount, who paid the rent). Six instructions: `create_showdown`, `enter`, `lock`, `settle`, `payout`, `close_showdown`. Events are emitted at each step.
+- **USDC vault.** Each showdown owns an associated token account for USDC (the mainnet USDC mint, classic SPL Token). Only the program can move funds out of it: stakes through `payout`, and rounding dust under 0.001 USDC through `close_showdown`.
 - **PumpSwap pool reads** (`src/pump.rs`). The program reads the pool account and the two token vaults and uses effective reserves, as the pump-fun docs describe (`pump-fun/pump-public-docs`, `docs/PUMP_SWAP_README.md`, "Quoting: effective quote reserves", and `docs/VIRTUAL_QUOTE_RESERVES_FEE_ADJUSTMENT.md`): `effective_quote_reserves = quote vault amount + virtual_quote_reserves`. The base side is the raw base vault amount. Pool growth is compared with exact 256-bit integer cross-multiplication, no floats.
-- **Sponsored transactions in the Sela app.** The user signs. Sela pays the network fee and the rent of the `Entry` account (`enter` has a separate `payer` signer). The rent is returned to that payer when the entry is paid out and closed.
+- **Sponsored transactions in the Sela app.** The user signs. Sela pays the network fee and the rent of the `Entry` account (`enter` has a separate `payer` signer). The rent is returned to that payer when the entry is paid out and closed. The first entry of a showdown also carries `create_showdown`, co-signed by the keeper, who pays the rent of the showdown and vault accounts.
 
 ## Mainnet
 
 - Program id: `7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL`
 - Keeper: `HJE1QkAjHY8HWisSiQzC6eq4C5iHVA6xBHMcVZuBE8jz`
 - Upgrade authority: `BkEKwoC4oQToYdX8ZkTmnvBGXGCwFynCvUYmzJfX4c5m`
-- Build: `anchor build -- --features mainnet` (Anchor 1.2.2, Solana CLI 4.1.2). `deploy/mainnet/sela_showdowns.so` has sha256 `b7f5bf3334c49dbf0b5bbff64fda27b3fc9122befe52ae36fa7113b2cd963cd7`.
-- Deployed on mainnet on 2026-12-09 (slot 479380086): https://solscan.io/account/7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL. The on-chain program data matches `deploy/mainnet/sela_showdowns.so` byte for byte (`solana program dump`, then sha256 over the program length).
+- Build: `anchor build -- --features mainnet` (Anchor 1.2.2, Solana CLI 4.1.2). `deploy/mainnet/sela_showdowns.so` (the mainnet-next build) has sha256 `4b04e294ce1d608630fd7c5f9d2580029a985afd820036021d33a37d7b384772` and is 266,680 bytes.
+- Upgraded on 2026-12-10: <slot/tx — filled after the upgrade>
+- Deployed 2026-12-09 (slot 479380086; first build, sha256 `b7f5bf3334c49dbf0b5bbff64fda27b3fc9122befe52ae36fa7113b2cd963cd7`, kept in `deploy/mainnet-2026-12-09/` as the rollback): https://solscan.io/account/7UMbXnCUJGY3chDe9uxEi6AorFcA4R39rbhoaaX7VbeL. The on-chain program data of that first deploy matched its build byte for byte (`solana program dump`, then sha256 over the program length).
 
 `sdk/idl/sela_showdowns.json` is the localnet IDL. The SDK and the demo use it to decode accounts. `deploy/mainnet/sela_showdowns.idl.json` is the IDL of the mainnet build. The two differ only in the keeper address.
 
@@ -113,12 +116,15 @@ pnpm keeper payout <id> --dry-run
 pnpm keeper run --dry-run
 ```
 
+The production keeper runs inside the Sela app's worker: it picks pairs with the same CoinGecko rules, creates each market at its first entry, posts prices at lock and settle, pays out, records results, and closes a day after the end. This `keeper/` CLI is the reference implementation and for local and demo use. Do not use `create` or `run` against mainnet after the upgrade: they pick the next id (max + 1) and would re-create closed ids.
+
 Only the mainnet keeper key can act on the mainnet program, so a judge's key cannot send real transactions there. Use `--dry-run`, or build the localnet program.
 
 ## Built from Dec 1, 2026
 
 - Everything in this repo: the program, the SDK, the keeper, the demo and the mainnet build. The git history starts on 2026-12-03.
 - In the Sela app: the Showdowns tab, the Showdown page, the pick sheet and the money path that enters a showdown. This code is private and shown in the demo video.
+- On 2026-12-10: the program upgrade (lazy markets: a market is created at its first entry; `close_showdown`), with the keeper work moved into the Sela app's worker.
 - Before Dec 1, Sela already had spot trading, perps, outcomes and the other app features. They are not part of this entry.
 
 ## Screenshots

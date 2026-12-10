@@ -9,8 +9,10 @@ const USAGE = `Data by CoinGecko API.
 usage: tsx keeper/index.ts <command> [flags]
   pick [--pairs N]                       print pairs with the reason for each pick
   create [--lock TS] [--end TS]          pick a pair and create a showdown (TS: unix seconds or ISO time)
+                                         (localnet/demo only; on mainnet the Sela worker creates markets at the first entry)
   lock <id> | settle <id> | payout <id>  one action on one showdown
   run [--concurrent N]                   loop: lock, settle, payout, create (default ${DEFAULT_CONCURRENT} showdowns going)
+                                         (localnet/demo only; on mainnet the Sela worker creates markets at the first entry)
 flags: --dry-run  simulate (sigVerify off) and never send
 env: SOLANA_RPC_URL COINGECKO_API_KEY COINGECKO_PLAN KEEPER_KEYPAIR SHOWDOWNS_PROGRAM_ID KEEPER_TICK_SECONDS`;
 
