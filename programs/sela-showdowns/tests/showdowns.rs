@@ -707,7 +707,9 @@ fn compute_budget(limit: u32, micro_lamports: u64) -> [Instruction; 2] {
 /// (new showdown, vault and entry) and for a second entry (create is a no-op)
 /// over many ids and users, since the PDA bump searches vary with the
 /// addresses. Run with `--nocapture` to read the numbers.
+// Measurement of 1,000 transactions: run with `cargo test --features localnet -- --ignored --nocapture compute_units`.
 #[test]
+#[ignore]
 fn compute_units_create_and_enter() {
     let mut env = Env::new();
     let keeper = env.keeper.insecure_clone();

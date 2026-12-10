@@ -3,7 +3,6 @@ import { PublicKey, TransactionInstruction } from '@solana/web3.js';
 import { IDL } from './accounts.js';
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
-  MAINNET_KEEPER,
   PROGRAM_ID,
   SYSTEM_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
@@ -139,20 +138,19 @@ export interface CloseShowdownParams {
   id: bigint;
   /** The keeper's USDC token account; it gets the vault's dust. */
   keeperUsdc: PublicKey;
-  /** Defaults to the mainnet keeper. */
-  keeper?: PublicKey;
+  keeper: PublicKey;
 }
 
 /**
  * Keeper only. Once the showdown is final and every entry is paid out, moves the vault's dust (under
- * CLOSE_DUST_MAX atoms) to `keeperUsdc` and closes the vault and the showdown, their rent to the keeper.
+ * 1,000 atoms) to `keeperUsdc` and closes the vault and the showdown, their rent to the keeper.
  */
 export function closeShowdownIx(p: CloseShowdownParams, programId = PROGRAM_ID): TransactionInstruction {
   const showdown = showdownPda(p.id, programId);
   return new TransactionInstruction({
     programId,
     keys: [
-      meta(p.keeper ?? MAINNET_KEEPER, true, true),
+      meta(p.keeper, true, true),
       w(showdown),
       w(vaultPda(showdown)),
       w(p.keeperUsdc),
