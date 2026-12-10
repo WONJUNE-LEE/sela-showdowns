@@ -46,4 +46,9 @@ pub enum ShowdownError {
     WrongRentPayer,
     #[msg("Arithmetic overflow")]
     MathOverflow,
+    /// Appended last so the earlier error codes keep their numbers.
+    #[msg("Showdown already exists with other tokens, pools or schedule")]
+    OfferMismatch,
+    #[msg("Vault still holds 1,000 USDC atoms or more")]
+    VaultNotEmpty,
 }

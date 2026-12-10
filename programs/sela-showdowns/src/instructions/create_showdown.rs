@@ -17,8 +17,11 @@ use crate::{
 pub struct CreateShowdown<'info> {
     #[account(mut, address = KEEPER @ ShowdownError::NotKeeper)]
     pub keeper: Signer<'info>,
+    /// `init_if_needed` so that two first entries, each sent with this
+    /// instruction, both land: a showdown that already exists is only checked
+    /// against the call (see the handler).
     #[account(
-        init,
+        init_if_needed,
         payer = keeper,
         space = 8 + Showdown::INIT_SPACE,
         seeds = [SHOWDOWN_SEED, &id.to_le_bytes()],
@@ -74,6 +77,32 @@ pub fn handle_create_showdown(
     require_keys_eq!(pool_b.quote_mint, WSOL_MINT, ShowdownError::QuoteNotWsol);
 
     let showdown = &mut ctx.accounts.showdown;
+    // Anchor writes the discriminator only when the instruction exits, so an
+    // account created by this call still holds zeros here. Anchor already
+    // checked that an existing account deserializes as a Showdown.
+    let exists = showdown
+        .to_account_info()
+        .try_borrow_data()?
+        .starts_with(Showdown::DISCRIMINATOR);
+    if exists {
+        require!(
+            showdown.id == id
+                && showdown.token_a == token_a
+                && showdown.token_b == token_b
+                && showdown.pool_a == ctx.accounts.pool_a.key()
+                && showdown.pool_b == ctx.accounts.pool_b.key()
+                && showdown.base_vault_a == pool_a.base_vault
+                && showdown.quote_vault_a == pool_a.quote_vault
+                && showdown.base_vault_b == pool_b.base_vault
+                && showdown.quote_vault_b == pool_b.quote_vault
+                && showdown.lock_ts == lock_ts
+                && showdown.end_ts == end_ts,
+            ShowdownError::OfferMismatch
+        );
+        // Same showdown: leave it (and its stakes) as it is, no event.
+        return Ok(());
+    }
+
     showdown.set_inner(Showdown {
         id,
         token_a,

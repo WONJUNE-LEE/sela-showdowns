@@ -54,7 +54,11 @@ export async function listEntries(
   return all.filter(({ address, entry }) => entryPda(showdown, entry.user, programId).equals(address));
 }
 
-/** The next free showdown id: one above the highest in use (0 when there is none). */
+/**
+ * The next free showdown id: one above the highest in use (0 when there is none). Do not use this once
+ * markets can be closed: a closed id must never be re-created. After the lazy-markets upgrade the Sela
+ * worker creates markets with `lock_ts * 10 + slot` ids.
+ */
 export async function nextShowdownId(connection: Connection, programId = PROGRAM_ID): Promise<bigint> {
   const all = await listShowdowns(connection, programId);
   return all.reduce((max, { showdown }) => (showdown.id >= max ? showdown.id + 1n : max), 0n);

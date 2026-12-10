@@ -58,6 +58,10 @@ export function printPairs(pairs: [Pick, Pick][]): void {
   for (const p of pairs) for (const line of describePair(p)) console.log(line);
 }
 
+/**
+ * Creates a showdown with the max + 1 id from `nextShowdownId`. Do not use once markets can be closed (a closed
+ * id must never be re-created); after the lazy-markets upgrade the Sela worker uses `lock_ts * 10 + slot` ids.
+ */
 export async function create(ctx: Ctx, pair: [Pick, Pick], schedule: { lockTs: number; endTs: number }): Promise<void> {
   const id = await nextShowdownId(ctx.connection, ctx.cfg.programId);
   const [a, b] = pair;

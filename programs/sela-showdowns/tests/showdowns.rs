@@ -1,10 +1,16 @@
 mod common;
 
-use anchor_lang::error::ErrorCode as AnchorError;
+use anchor_lang::{
+    error::ErrorCode as AnchorError, prelude::Pubkey, pubkey,
+    solana_program::instruction::Instruction, AnchorDeserialize, Discriminator,
+};
+use base64::{engine::general_purpose::STANDARD as BASE64, Engine};
 use common::*;
 use sela_showdowns::{
-    error::ShowdownError, pump::PUMPSWAP_PROGRAM_ID, Side, Status, VoidReason, LOCK_GRACE,
-    SETTLE_GRACE, USDC_MINT,
+    error::ShowdownError,
+    events::{Closed, ShowdownCreated},
+    pump::PUMPSWAP_PROGRAM_ID,
+    Side, Status, VoidReason, KEEPER, LOCK_GRACE, SETTLE_GRACE, USDC_MINT,
 };
 use solana_keypair::Keypair;
 use solana_signer::Signer;
@@ -351,4 +357,386 @@ fn vault_preexisting() {
     assert_eq!(env.usdc(&u1.usdc), 8_000_000 + 5_000_000);
     assert_eq!(env.usdc(&u2.usdc), 7_000_000);
     assert_eq!(env.usdc(&vault(&s)), 500, "the pre-existing USDC stays as dust");
+}
+
+/// Showdown `id`'s raw bytes and lamports.
+fn showdown_raw(env: &Env, id: u64) -> (Vec<u8>, u64) {
+    let account = env.svm.get_account(&showdown_pda(id)).unwrap();
+    (account.data, account.lamports)
+}
+
+/// How many `ShowdownCreated` events a transaction emitted.
+fn created_events(logs: &[String]) -> usize {
+    logs.iter()
+        .filter_map(|line| line.strip_prefix("Program data: "))
+        .filter(|data| {
+            BASE64
+                .decode(data)
+                .unwrap()
+                .starts_with(ShowdownCreated::DISCRIMINATOR)
+        })
+        .count()
+}
+
+/// Two first entries race, each as [create, enter]: both land. A create of an
+/// existing showdown with the same values changes nothing and emits nothing.
+#[test]
+fn create_twice_same_params_is_noop() {
+    let mut env = Env::new();
+    let keeper = env.keeper.insecure_clone();
+    let (a, b) = (&env.pools[0], &env.pools[2]);
+    let create = env.create_ix(ID, a.base_mint, a.pool, b.base_mint, b.pool);
+    let (u1, u2) = (env.new_user(10_000_000), env.new_user(10_000_000));
+
+    let enter1 = env.enter_ix(ID, &u1, &u1.kp.pubkey(), Side::A, 2_000_000);
+    let first = env
+        .send_all(&[create.clone(), enter1], &[&keeper, &u1.kp])
+        .unwrap();
+    assert_eq!(created_events(&first.logs), 1);
+
+    let before = showdown_raw(&env, ID);
+    let again = env.send(create.clone(), &[&keeper]).unwrap();
+    assert_eq!(created_events(&again.logs), 0);
+    assert_eq!(showdown_raw(&env, ID), before, "the stake on A is kept");
+
+    let enter2 = env.enter_ix(ID, &u2, &u2.kp.pubkey(), Side::B, 3_000_000);
+    let second = env.send_all(&[create, enter2], &[&keeper, &u2.kp]).unwrap();
+    assert_eq!(created_events(&second.logs), 0);
+    let s = env.showdown(ID);
+    assert_eq!(
+        (s.total_a, s.total_b, s.lock_ts, s.end_ts, s.status),
+        (2_000_000, 3_000_000, LOCK, END, Status::Open)
+    );
+    assert_eq!(env.usdc(&vault(&showdown_pda(ID))), 5_000_000);
+}
+
+/// A create of an existing showdown with any other token, pool, pool vault or
+/// time fails and leaves the showdown as it was.
+#[test]
+fn create_twice_other_params_fails() {
+    let mut env = env();
+    let u1 = env.new_user(10_000_000);
+    env.enter(ID, &u1, Side::A, 2_000_000).unwrap();
+    let keeper = env.keeper.insecure_clone();
+    let before = showdown_raw(&env, ID);
+    let (t0, p0) = (env.pools[0].base_mint, env.pools[0].pool);
+    let (t1, p1) = (env.pools[1].base_mint, env.pools[1].pool);
+    let (t2, p2) = (env.pools[2].base_mint, env.pools[2].pool);
+
+    // Pool 0's bytes at another address: same token and vaults, another pool.
+    let pool0 = env.svm.get_account(&p0).unwrap().data;
+    let pool0_copy = Keypair::new().pubkey();
+    env.set(pool0_copy, PUMPSWAP_PROGRAM_ID, pool0.clone());
+
+    let cases = [
+        (
+            "another token B",
+            env.create_ix_at(ID, t0, p0, t1, p1, LOCK, END),
+        ),
+        (
+            "sides swapped",
+            env.create_ix_at(ID, t2, p2, t0, p0, LOCK, END),
+        ),
+        (
+            "another pool A",
+            env.create_ix_at(ID, t0, pool0_copy, t2, p2, LOCK, END),
+        ),
+        (
+            "another lock_ts",
+            env.create_ix_at(ID, t0, p0, t2, p2, LOCK + 1, END),
+        ),
+        (
+            "another end_ts",
+            env.create_ix_at(ID, t0, p0, t2, p2, LOCK, END + 1),
+        ),
+    ];
+    for (case, ix) in cases {
+        assert_err(env.send(ix, &[&keeper]), ShowdownError::OfferMismatch);
+        assert_eq!(showdown_raw(&env, ID), before, "{case}");
+    }
+
+    // Pool 0 now names another base vault, then another quote vault.
+    for (case, at) in [("base vault", 139), ("quote vault", 171)] {
+        let mut moved = pool0.clone();
+        moved[at..at + 32].copy_from_slice(Keypair::new().pubkey().as_ref());
+        env.set(p0, PUMPSWAP_PROGRAM_ID, moved);
+        assert_err(env.create(ID, 0, 2), ShowdownError::OfferMismatch);
+        assert_eq!(showdown_raw(&env, ID), before, "{case}");
+    }
+
+    env.set(p0, PUMPSWAP_PROGRAM_ID, pool0);
+    env.create(ID, 0, 2).unwrap();
+    assert_eq!(showdown_raw(&env, ID), before);
+}
+
+/// One expiry rule whether the showdown exists or not: no create from lock_ts on.
+#[test]
+fn create_after_lock_refused() {
+    let mut env = env();
+    let before = showdown_raw(&env, ID);
+    env.warp(LOCK);
+    assert_err(env.create(ID, 0, 2), ShowdownError::InvalidSchedule);
+    assert_err(env.create(ID + 1, 0, 2), ShowdownError::InvalidSchedule);
+    assert_eq!(showdown_raw(&env, ID), before);
+    assert!(env
+        .svm
+        .get_account(&showdown_pda(ID + 1))
+        .is_none_or(|account| account.lamports == 0));
+}
+
+/// Whether `address` holds no account (or one with no lamports).
+fn gone(env: &Env, address: &Pubkey) -> bool {
+    env.svm
+        .get_account(address)
+        .is_none_or(|account| account.lamports == 0)
+}
+
+/// The `Closed` event a transaction emitted.
+fn closed_event(logs: &[String]) -> Closed {
+    let data = logs
+        .iter()
+        .filter_map(|line| line.strip_prefix("Program data: "))
+        .map(|data| BASE64.decode(data).unwrap())
+        .find(|data| data.starts_with(Closed::DISCRIMINATOR))
+        .expect("a Closed event");
+    Closed::try_from_slice(&data[Closed::DISCRIMINATOR.len()..]).unwrap()
+}
+
+/// Closes showdown `ID` and checks that the dust reached a new keeper USDC
+/// account, both accounts are gone and the keeper got both rents (less the fee).
+fn close_and_check(env: &mut Env, dust: u64) -> Closed {
+    let s = showdown_pda(ID);
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+    let rents = env.svm.get_balance(&s).unwrap() + env.svm.get_balance(&vault(&s)).unwrap();
+    let keeper_before = env.svm.get_balance(&KEEPER).unwrap();
+
+    let res = env.close(ID, &keeper_usdc).unwrap();
+    assert_eq!(env.usdc(&keeper_usdc), dust);
+    assert!(gone(env, &s), "showdown closed");
+    assert!(gone(env, &vault(&s)), "vault closed");
+    assert_eq!(
+        env.svm.get_balance(&KEEPER).unwrap(),
+        keeper_before + rents - 5_000,
+        "both rents go to the keeper, which paid one signature fee"
+    );
+    let event = closed_event(&res.logs);
+    assert_eq!((event.showdown, event.id, event.dust), (s, ID, dust));
+    event
+}
+
+#[test]
+fn close_refused_open_and_live() {
+    let mut env = env();
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+    let (u1, u2) = (env.new_user(10_000_000), env.new_user(10_000_000));
+    env.enter(ID, &u1, Side::A, 2_000_000).unwrap();
+    env.enter(ID, &u2, Side::B, 3_000_000).unwrap();
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::NotFinal);
+
+    env.warp(LOCK);
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::NotFinal);
+    env.lock(ID, USD, USD).unwrap();
+    assert_eq!(env.showdown(ID).status, Status::Live);
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::NotFinal);
+    env.warp(END + SETTLE_GRACE); // still Live: the settle window is open
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::NotFinal);
+    assert_eq!(env.usdc(&vault(&showdown_pda(ID))), 5_000_000);
+}
+
+/// 1,000 atoms in a final showdown's vault refuse the close; 999 are dust.
+#[test]
+fn close_refused_vault_at_threshold() {
+    let mut env = env();
+    env.warp(LOCK + LOCK_GRACE + 1);
+    let s = showdown_pda(ID);
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+    env.set(
+        vault(&s),
+        anchor_spl::token::ID,
+        token_account_data(&USDC_MINT, &s, 1_000),
+    );
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::VaultNotEmpty);
+    assert!(!gone(&env, &s));
+
+    env.set(
+        vault(&s),
+        anchor_spl::token::ID,
+        token_account_data(&USDC_MINT, &s, 999),
+    );
+    close_and_check(&mut env, 999);
+}
+
+/// The uneven split of `a_wins_with_three_entrants` leaves 1 atom of dust.
+#[test]
+fn close_settled_after_payouts() {
+    let mut env = env();
+    let (u1, u2, u3) = (
+        env.new_user(10_000_000),
+        env.new_user(10_000_000),
+        env.new_user(10_000_000),
+    );
+    env.enter(ID, &u1, Side::A, 3_333_333).unwrap();
+    env.enter(ID, &u2, Side::A, 2_000_000).unwrap();
+    env.enter(ID, &u3, Side::B, 7_000_000).unwrap();
+    env.warp(LOCK);
+    env.lock(ID, USD, 2 * USD).unwrap();
+    env.warp(END);
+    env.scale_quote(0, 110, 100);
+    env.settle(ID, USD * 11 / 10, 2 * USD).unwrap();
+    assert_eq!(env.showdown(ID).status, Status::SettledA);
+
+    // An unpaid winner keeps its stake in the vault.
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+    env.payout(ID, &u1).unwrap();
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::VaultNotEmpty);
+    env.payout(ID, &u2).unwrap();
+    env.payout(ID, &u3).unwrap();
+    assert_eq!(env.usdc(&vault(&showdown_pda(ID))), 1);
+
+    let event = close_and_check(&mut env, 1);
+    assert_eq!(
+        (
+            event.status,
+            event.void_reason,
+            event.total_a,
+            event.total_b,
+            event.start_price_a,
+            event.start_price_b,
+            event.end_price_a,
+            event.end_price_b,
+        ),
+        (
+            Status::SettledA,
+            None,
+            5_333_333,
+            7_000_000,
+            USD,
+            2 * USD,
+            USD * 11 / 10,
+            2 * USD
+        )
+    );
+}
+
+#[test]
+fn close_void_after_refunds() {
+    let mut env = env();
+    let (u1, u2) = (env.new_user(10_000_000), env.new_user(10_000_000));
+    env.enter(ID, &u1, Side::A, 4_000_000).unwrap();
+    env.enter(ID, &u2, Side::A, 5_000_000).unwrap();
+    env.warp(LOCK);
+    env.lock(ID, USD, USD).unwrap();
+    assert_refunds(&mut env, &[(&u1, 4_000_000), (&u2, 5_000_000)]);
+
+    let event = close_and_check(&mut env, 0);
+    assert_eq!(
+        (
+            event.status,
+            event.void_reason,
+            event.total_a,
+            event.total_b
+        ),
+        (Status::Void, Some(VoidReason::OneSided), 9_000_000, 0)
+    );
+}
+
+/// The keeper never locked a showdown nobody entered: it counts as void.
+#[test]
+fn close_open_past_lock_grace_no_entries() {
+    let mut env = env();
+    env.warp(LOCK + LOCK_GRACE);
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+    assert_err(env.close(ID, &keeper_usdc), ShowdownError::NotFinal);
+
+    env.warp(LOCK + LOCK_GRACE + 1);
+    let event = close_and_check(&mut env, 0);
+    assert_eq!(
+        (
+            event.status,
+            event.void_reason,
+            event.total_a,
+            event.total_b
+        ),
+        (Status::Void, None, 0, 0)
+    );
+}
+
+#[test]
+fn close_wrong_signer_refused() {
+    let mut env = env();
+    env.warp(LOCK + LOCK_GRACE + 1);
+    let s = showdown_pda(ID);
+    env.set(
+        vault(&s),
+        anchor_spl::token::ID,
+        token_account_data(&USDC_MINT, &s, 10),
+    );
+    let keeper_usdc = env.usdc_account(&KEEPER, 0);
+
+    let other = Keypair::new();
+    env.svm.airdrop(&other.pubkey(), 1_000_000_000).unwrap();
+    let other_usdc = env.usdc_account(&other.pubkey(), 0);
+    let ix = env.close_ix(ID, &other.pubkey(), &other_usdc);
+    assert_err(env.send(ix, &[&other]), ShowdownError::NotKeeper);
+
+    // The keeper signs, but the dust would go to someone else's account.
+    assert_err(
+        env.close(ID, &other_usdc),
+        AnchorError::ConstraintTokenOwner,
+    );
+    assert!(!gone(&env, &s));
+    assert_eq!(env.usdc(&keeper_usdc), 0);
+    close_and_check(&mut env, 10);
+}
+
+const COMPUTE_BUDGET_ID: Pubkey = pubkey!("ComputeBudget111111111111111111111111111111");
+
+/// `[CU limit, CU price]`, as the entry transaction carries them.
+fn compute_budget(limit: u32, micro_lamports: u64) -> [Instruction; 2] {
+    let mut set_limit = vec![2u8];
+    set_limit.extend(limit.to_le_bytes());
+    let mut set_price = vec![3u8];
+    set_price.extend(micro_lamports.to_le_bytes());
+    [
+        Instruction::new_with_bytes(COMPUTE_BUDGET_ID, &set_limit, vec![]),
+        Instruction::new_with_bytes(COMPUTE_BUDGET_ID, &set_price, vec![]),
+    ]
+}
+
+/// Measures `[CU limit, CU price, create_showdown, enter]` for the first entry
+/// (new showdown, vault and entry) and for a second entry (create is a no-op)
+/// over many ids and users, since the PDA bump searches vary with the
+/// addresses. Run with `--nocapture` to read the numbers.
+// Measurement of 1,000 transactions: run with `cargo test --features localnet -- --ignored --nocapture compute_units`.
+#[test]
+#[ignore]
+fn compute_units_create_and_enter() {
+    let mut env = Env::new();
+    let keeper = env.keeper.insecure_clone();
+    let (a, b) = (&env.pools[0], &env.pools[2]);
+    let (ta, pa, tb, pb) = (a.base_mint, a.pool, b.base_mint, b.pool);
+    let (mut first, mut second) = (vec![], vec![]);
+    for id in 1..=500u64 {
+        let create = env.create_ix(id, ta, pa, tb, pb);
+        for (side, units) in [(Side::A, &mut first), (Side::B, &mut second)] {
+            let user = env.new_user(10_000_000);
+            let mut ixs = compute_budget(400_000, 1).to_vec();
+            ixs.push(create.clone());
+            ixs.push(env.enter_ix(id, &user, &user.kp.pubkey(), side, 1_000_000));
+            let res = env.send_all(&ixs, &[&keeper, &user.kp]).unwrap();
+            units.push(res.compute_units_consumed);
+        }
+    }
+    for (name, units) in [("first", &mut first), ("second", &mut second)] {
+        units.sort_unstable();
+        let at = |q: usize| units[(units.len() - 1) * q / 100];
+        eprintln!(
+            "CU [limit, price, create_showdown, enter], {name} entry, {} ids: min {} p50 {} p99 {} max {}",
+            units.len(),
+            at(0),
+            at(50),
+            at(99),
+            at(100)
+        );
+    }
 }
