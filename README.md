@@ -51,7 +51,7 @@ Pair rules: two tokens are paired when the larger volatility is at most 1.3 time
 
 Settlement prices are the `token_price` values. That endpoint gives no price timestamp, so the keeper uses the time the response arrived. The program checks that time against the chain clock (at most 300 seconds apart).
 
-In the Sela app, the live percentage and the race chart of a showdown use CoinGecko-backed market data. That code is private. The screenshots below are from the app's preview with fixture data.
+In the Sela app, the live percentage and the race chart of a showdown use CoinGecko-backed market data. That code is private. The screenshots below are from the app on Solana mainnet during the 2026-12-09 smoke.
 
 ## How Solana is used
 
@@ -123,10 +123,10 @@ Only the mainnet keeper key can act on the mainnet program, so a judge's key can
 
 ## Screenshots
 
-From Sela's preview build, with fixture data (not live market data).
+From the Sela app on Solana mainnet, 2026-12-09 (smoke accounts, real stakes of $1–$3, prices by CoinGecko).
 
 ![The Showdowns tab](docs/screenshots/tab.png)
-![A live showdown page](docs/screenshots/page.png)
+![A settled showdown page](docs/screenshots/page.png)
 ![The pick sheet](docs/screenshots/pick.png)
 
 ## Attribution
