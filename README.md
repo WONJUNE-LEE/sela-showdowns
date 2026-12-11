@@ -108,7 +108,15 @@ cargo test --features localnet
 
 TypeScript checks: `pnpm typecheck` and `pnpm test`.
 
-Keeper (needs `SOLANA_RPC_URL`, `COINGECKO_API_KEY`, `KEEPER_KEYPAIR` as a path to a keypair file, and optionally `SHOWDOWNS_PROGRAM_ID`, `KEEPER_TICK_SECONDS`). `--dry-run` simulates and never sends:
+Keeper (needs `SOLANA_RPC_URL`, `COINGECKO_API_KEY`, `KEEPER_KEYPAIR` as a path to a keypair file, and optionally `SHOWDOWNS_PROGRAM_ID`, `KEEPER_TICK_SECONDS`). Unlike the demo, the keeper has no RPC default. `pick` sends nothing, so any keypair works for it; a throwaway one is enough:
+
+```sh
+export SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
+node -e "const {Keypair}=require('@solana/web3.js');require('fs').writeFileSync('keeper-throwaway.json',JSON.stringify(Array.from(Keypair.generate().secretKey)))"
+export KEEPER_KEYPAIR=keeper-throwaway.json
+```
+
+`--dry-run` simulates and never sends:
 
 ```sh
 pnpm keeper pick --pairs 2
