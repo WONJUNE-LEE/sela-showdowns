@@ -4,7 +4,7 @@ User-vs-user USDC pools on "token A vs token B: which rises more in 24 hours", o
 
 In Sela (a consumer trading app on Solana, pre-launch, closed source) a user opens the Showdowns tab, picks a side of a pair, and stakes $1 to $10 USDC. When the 24 hours end, the result is settled on-chain and the winners are paid out automatically. If the showdown is void, every stake is refunded.
 
-This repo holds the new feature's own parts: the on-chain program, the TypeScript client (SDK), the keeper service, and a demo a judge can run. The Sela app itself is private and is shown in the demo video.
+This repo holds the new feature's own parts: the on-chain program, the TypeScript client (SDK), the keeper service, and a demo a judge can run. The Sela app itself is private and is shown in the [demo video](https://youtu.be/Z5NwMC2NHI8).
 
 ## How it works
 
@@ -134,7 +134,7 @@ Only the mainnet keeper key can act on the mainnet program, so a judge's key can
 ## Built from Dec 1, 2026
 
 - Everything in this repo: the program, the SDK, the keeper, the demo and the mainnet build. The git history starts on 2026-12-03.
-- In the Sela app: the Showdowns tab, the Showdown page, the pick sheet and the money path that enters a showdown. This code is private and shown in the demo video.
+- In the Sela app: the Showdowns tab, the Showdown page, the pick sheet and the money path that enters a showdown. This code is private and shown in the [demo video](https://youtu.be/Z5NwMC2NHI8).
 - On 2026-12-10: the program upgrade (lazy markets: a market is created at its first entry; `close_showdown`), with the keeper work moved into the Sela app's worker.
 - Before Dec 1, Sela already had spot trading, perps, outcomes and the other app features. They are not part of this entry.
 
