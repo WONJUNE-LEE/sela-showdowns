@@ -150,4 +150,4 @@ From the Sela app on Solana mainnet, 2026-12-09 (smoke accounts, real stakes of 
 
 Data by CoinGecko API: https://www.coingecko.com/en/api
 
-Team X handles: `<to be filled>`
+Team X handles: [@hangome_sol](https://x.com/hangome_sol)
